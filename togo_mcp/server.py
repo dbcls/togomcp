@@ -1422,6 +1422,11 @@ async def widget_asset(request: Request) -> FileResponse:
     return FileResponse(CWD / "docs" / "assets" / "llm-meta-widget.js", media_type="application/javascript")
 
 
+@mcp.custom_route("/assets/trial-examples.js", methods=["GET"])
+async def trial_examples_asset(request: Request) -> FileResponse:
+    return FileResponse(CWD / "docs" / "assets" / "trial-examples.js", media_type="application/javascript")
+
+
 # --------------------------------------------------------------------------- #
 # Usage-stats dashboard (/stats, /stats.json) — HTTP Basic protected.
 #

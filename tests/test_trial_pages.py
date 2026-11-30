@@ -73,8 +73,9 @@ def test_japanese_page_without_the_chat_is_the_english_page(client, monkeypatch)
     assert ja.replace('<html lang="ja">', '<html lang="en">', 1) == en
 
 
-def test_widget_asset_is_served_as_javascript(client):
-    r = client.get("/assets/llm-meta-widget.js")
+@pytest.mark.parametrize("name", ["llm-meta-widget.js", "trial-examples.js"])
+def test_widget_asset_is_served_as_javascript(client, name):
+    r = client.get(f"/assets/{name}")
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("application/javascript")
-    assert len(r.content) == (DOCS / "assets" / "llm-meta-widget.js").stat().st_size
+    assert len(r.content) == (DOCS / "assets" / name).stat().st_size

@@ -13,6 +13,32 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+## [2.35.1] - 2026-11-30
+
+<!-- whatsnew: 2026-11-30 | The intro pages' three Usage Examples now have a <em>Try this prompt</em> button that sends the example straight to the trial chat. -->
+
+PATCH: no tool, parameter or return shape changed. All three changes are to the trial chat on the English
+and Japanese intro pages.
+
+### Added
+
+- **"Try this prompt" buttons on the Usage Examples** (#315). Each of the three example prompts gets a
+  button that opens the trial chat, waits for the TogoMCP hub tools to load, and submits the prompt
+  through the chat's normal form, so it counts toward the four-question limit like a typed question.
+  An unsent draft is replaced only after confirmation, and a draft edited while tools load is never
+  overwritten. The buttons are disabled while a request runs; at the limit, or with tools unavailable or
+  deselected, they explain why instead of sending. The code is a separate module
+  (`/assets/trial-examples.js`) so the generated widget bundle stays byte-identical, and it is removed
+  with the other chat regions when `TOGOMCP_TRIAL_CHAT` is off. Optional jsdom tests live in
+  `tests/browser/` (not run in CI).
+- **The trial chat names its model before the first question** (#313), so a visitor knows which model
+  (`gpt-oss-120b`) is answering before spending one of the four questions.
+
+### Changed
+
+- **A trial question may use 20 internal model rounds, up from 10** (#312). Multi-step questions
+  (guide → MIE → SPARQL → refinement) were running out of rounds before answering.
+
 ## [2.35.0] - 2026-11-27
 
 MINOR: no tool, parameter or return shape removed or changed; `run_sparql` gains a warning block. Driven by
@@ -4145,7 +4171,8 @@ their own file. No tool-surface change; the served MIE/guide content is correcte
 _MIE database onboarding and revisions land continuously and are summarised per
 release above; see git history for the full detail._
 
-[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.35.0...HEAD
+[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.35.1...HEAD
+[2.35.1]: https://github.com/dbcls/togomcp/compare/v2.35.0...v2.35.1
 [2.35.0]: https://github.com/dbcls/togomcp/compare/v2.34.2...v2.35.0
 [2.34.2]: https://github.com/dbcls/togomcp/compare/v2.34.1...v2.34.2
 [2.34.1]: https://github.com/dbcls/togomcp/compare/v2.34.0...v2.34.1
