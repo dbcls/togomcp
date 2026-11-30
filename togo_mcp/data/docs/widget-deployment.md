@@ -85,3 +85,16 @@ suggests narrowing the question. Rate/capacity errors advise waiting (including
 Retry-After when supplied), while daily quotas and operator stops require reset
 or service resumption. There is no automatic retry after a resource-limit MCP
 rejection; ordinary query errors can still be passed to the model for correction.
+
+## Launching usage examples
+
+The trial-enabled pages load `/assets/trial-examples.js`, a page integration
+module separate from the generated widget. It adds a labelled chat button beside
+each of the three original Usage Examples prompts. Clicking opens the chat,
+waits for selected hub tools to load, and submits the original prompt through the
+widget form. This consumes a normal conversation exchange and uses existing
+conversation history. Unsent drafts require confirmation before replacement.
+Buttons are disabled while a request is pending; the exchange cap and unavailable
+tools prevent submission and display guidance. If `TOGOMCP_TRIAL_CHAT` is off,
+the integration script and its styles are removed with the other chat regions,
+so the original examples remain without chat buttons.
