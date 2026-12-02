@@ -289,6 +289,7 @@ SIGNATURE_PREFIXES = {
     "insdc": "ddbj",
     "cello": "cellosaurus",     # https://purl.expasy.org/cellosaurus/rdf/ontology/
     "pm": "riken_pmm",          # http://metadb.riken.jp/ontology/plantMetabolomics/0.1/
+    "mbgd": "mbgd",             # http://purl.jp/bio/11/mbgd#
 }
 
 # Prefix strings that bind to DIFFERENT namespaces in different databases, so
