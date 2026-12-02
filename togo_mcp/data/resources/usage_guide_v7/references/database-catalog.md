@@ -2,7 +2,7 @@
 
 ## 📚 DATABASE CATALOG — FULL
 
-All 57 RDF databases, with what each is *for*. Scan by the KIND of data you need (not by entity name), pick 1–3 candidates, then `get_MIE_file(database)` before any `run_sparql`. The exact `database=` key is **bold**.
+All 58 RDF databases, with what each is *for*. Scan by the KIND of data you need (not by entity name), pick 1–3 candidates, then `get_MIE_file(database)` before any `run_sparql`. The exact `database=` key is **bold**.
 
 Quick hints: "MANE" → `ensembl` · "drug targets" → `chembl` · "clinical variants" → `clinvar` · "pathways" → `reactome` · "gnomAD" / "variants" → `togovar` · "orthologs" → `oma` · "expression" → `bgee` · "glycobiology" → `glycosmos` · "superconductor" → `supercon`.
 
@@ -16,11 +16,11 @@ Quick hints: "MANE" → `ensembl` · "drug targets" → `chembl` · "clinical va
 - **drug_target** — `chembl` `idsm`
 - **enzymology** — `brenda`
 - **gene** — `bgee` `ensembl` `fantabio` `glycosmos` `hgnc` `marpolbase` `medgen` `ncbigene` `pubcasefinder` `rikenbrc_dnabank` `tismed` `wikipathways`
-- **genomics** — `bh26microbes` `fantabio` `gwascatalog` `hco` `hgnc` `jogo` `marpolbase` `mco` `mogplus` `oma` `togovar`
+- **genomics** — `bh26microbes` `fantabio` `gwascatalog` `hco` `hgnc` `jogo` `marpolbase` `mbgd` `mco` `mogplus` `oma` `togovar`
 - **glycan** — `glycosmos`
 - **literature** — `lotus` `pubmed` `pubtator`
 - **materials** — `supercon`
-- **microbe** — `amrportal` `bacdive` `bh26microbes` `jcm` `mediadive` `nbrc` `rikenbrc_jcm`
+- **microbe** — `amrportal` `bacdive` `bh26microbes` `jcm` `mbgd` `mediadive` `nbrc` `rikenbrc_jcm`
 - **model organism** — `rikenbrc_mouse` `rikenbrc_plant`
 - **ontology** — `chebi` `go` `hco` `lipidmaps` `mco` `mesh` `mondo` `nando` `ontology` `swisslipids`
 - **pathway** — `reactome` `wikipathways`
@@ -86,6 +86,8 @@ Quick hints: "MANE" → `ensembl` · "drug targets" → `chembl` · "clinical va
   keywords: plant, liverwort, bryophyte, genome, gene model, genome annotation, functional annotation, gene expression, co-expression, orthology, gene symbol, literature curation
 - **massbank** — MassBank — reference mass spectra for small molecules. Open repository of reference MS/MS mass spectra for small molecules (metabolites, drugs, natural products, environmental chemicals): each record links a measured peak list + analytical/instrument met… _(categories: compound)_  
   keywords: mass spectrometry, mass spectra, ms/ms, tandem ms, metabolomics, metabolite, spectral library, fragmentation, peak, molecular formula, inchikey, small molecule, compound identification, splash, exposomics, instrument type, ion mode
+- **mbgd** — MBGD (Microbial Genome Database for Comparative Analysis). Orthologs of 36,188 microbial genomes. _(categories: genomics, microbe)_  
+  keywords: ortholog, homology, pan-genome, bacteria, archaea, gene, orthology, ortholog cluster, comparative genomics, microbial genome, prokaryote, protein domain, genome assembly, replicon, plasmid
 - **mco** — MCO — Mouse Chromosome Ontology. Reference ontology of the mouse (Mus musculus) chromosome set — the 22 chromosomes (1-19, X, Y, MT) as owl:Classes, each with per-build GRCm38 (mm10) and GRCm39 (mm39) instances carrying chromosome l… _(categories: genomics, ontology)_  
   keywords: mouse chromosome, mus musculus, karyotype, genome build, grcm38, grcm39, mm10, mm39, chromosome length, reference genome, genome assembly
 - **medgen** — MedGen — NCBI Medical Genetics. NCBI's UMLS-derived registry of ~240k clinical concepts (diseases, phenotypes, findings) with genetic components — semantic typing, disease→gene links, concept relationships, structured attributes, a… _(categories: disease, gene)_  

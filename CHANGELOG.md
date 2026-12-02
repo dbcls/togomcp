@@ -13,6 +13,39 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+## [2.36.0] - 2026-12-03
+
+MINOR: one new database (`mbgd`); no tool, parameter or return shape changed. Also a correction to the
+Reactome example added in 2.35.3.
+
+<!-- whatsnew: 2026-12-02 | New database: <code>mbgd</code> — MBGD ortholog clusters over 36,188 microbial genomes, from a default table spanning all genomes down to 1,081 taxon-specific tables, on NIBB's own SPARQL endpoint. -->
+
+### Added
+
+- **`mbgd` database** (MBGD 2024-01, NIBB): a new MIE (`togo_mcp/data/mie/mbgd.yaml`) and an
+  `endpoints.csv` row for its own endpoint, `https://mbgd.nibb.ac.jp/sparql` (endpoint name `mbgd`).
+  The MIE's examples cover what an agent cannot guess from the schema. Ortholog clusters are a
+  hierarchy: a cluster's `orth:hasHomologousMember` mixes genes, domains and taxon-tree nodes, so the
+  gene set comes from walking `orth:hasHomologous*` (counting members undercounts recA's 35,738 genes
+  as 4,468). Every per-taxon table reuses the default table's classes, so an unpinned cluster count is
+  ×9.17. The four function-category codes are `^^xsd:string`-typed while labels are plain. Genus/taxon
+  enumeration goes through the `mbgd:inTaxon` closure joined to the co-hosted DDBJ taxonomy graph, and
+  gene neighbourhoods use `mbgd:geneOrder` kept within one replicon. Contributed by Hiroyo Nishide (#320).
+- **Usage statistics attribute queries using the `mbgd:` prefix to `mbgd`.**
+
+### Changed
+
+- **Reactome `protein_pathway_list` now returns only the pathways that directly contain the protein's
+  reactions: 11 rows for ROCK2, down from 31.** The 2.35.3 version used `bp:pathwayComponent+`, which
+  also returns every ancestor pathway up to "Signaling Pathways" and "Disease". That is not what "which
+  pathways is X in?" asks. The `+` form is now the documented trap, checked at 31 rows.
+  `protein_to_pathways` keeps its `+` and its counts.
+
+### Notes
+
+- **The Usage Guide core is at 39,996 of its 40,000-character limit** after the MBGD row. The next
+  database needs cuts elsewhere in the core, or a decision to raise the limit.
+
 ## [2.35.3] - 2026-12-03
 
 PATCH: no tool, parameter or return shape changed. One new Reactome MIE example, re-measured Reactome
@@ -4218,7 +4251,8 @@ their own file. No tool-surface change; the served MIE/guide content is correcte
 _MIE database onboarding and revisions land continuously and are summarised per
 release above; see git history for the full detail._
 
-[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.35.3...HEAD
+[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.36.0...HEAD
+[2.36.0]: https://github.com/dbcls/togomcp/compare/v2.35.3...v2.36.0
 [2.35.3]: https://github.com/dbcls/togomcp/compare/v2.35.2...v2.35.3
 [2.35.2]: https://github.com/dbcls/togomcp/compare/v2.35.1...v2.35.2
 [2.35.1]: https://github.com/dbcls/togomcp/compare/v2.35.0...v2.35.1

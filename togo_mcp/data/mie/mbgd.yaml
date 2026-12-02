@@ -1,0 +1,636 @@
+mie_spec: 3
+database: mbgd
+
+discovery:
+  title: MBGD (Microbial Genome Database for Comparative Analysis)
+  description: >
+    Orthologs of 36,188 microbial genomes.
+  keywords:
+    - ortholog
+    - homology
+    - pan-genome
+    - bacteria
+    - archaea
+    - gene
+    - orthology
+    - ortholog cluster
+    - comparative genomics
+    - microbial genome
+    - prokaryote
+    - protein domain
+    - genome assembly
+    - replicon
+    - plasmid
+  categories: [genomics, microbe]
+
+endpoint: https://mbgd.nibb.ac.jp/sparql
+base_uri: https://mbgd.nibb.ac.jp/rdf/resource/
+
+graphs:
+  primary: https://mbgd.nibb.ac.jp/rdf/resource/default
+  supporting:
+    - gene                 # orth:Gene, 144.6M — symbols, products, NCBI protein, organism, replicon, coordinates
+    - organism             # mbgd:Genome, 36,188 — names, taxid, assembly statistics
+    - chromosome           # nucseq/* replicons (void dataset name is "nucseq", graph name is "chromosome")
+    - organism_in_taxon    # mbgd:inTaxon — every NCBI ancestor taxon of each COMPLETE genome
+    - genome2taxhigher     # mbgd:inPhylum … inSpecies — rank-specific ancestors (lags organism_in_taxon)
+    - pangenomes           # orth:hasHomologous — the cluster tree (taxon node -> sub-node -> gene)
+    - "taxid/<taxid>"      # 1,081 per-taxon ortholog tables, one graph each (https://mbgd.nibb.ac.jp/rdf/taxid/<taxid>)
+  co_hosted:
+    ddbj_taxonomy: >
+      http://ddbj.nig.ac.jp/ontologies/taxonomy/ — DDBJ NCBI-taxonomy RDF (3,019,311 taxo:Taxon).
+      JOIN TARGET: its taxa are the SAME http://identifiers.org/taxonomy/<id> IRIs MBGD points at
+      (mbgd:taxon, mbgd:inTaxon, obo:RO_0002162), so names/ranks join with no bridge — see
+      xdb_dataset_ranks. 2g reverse probe (2026-10-21) on a gene, a genome, a replicon, an NCBI
+      protein and two taxa: it re-declares NO MBGD predicate; its only overlap is on the taxon
+      IRIs, where it is the sole source of rdfs:label/taxo:scientificName/taxo:rank.
+    taxid_graphs: >
+      Same-DB, 1,081 graphs. SCOPE BLEED, not duplication: each re-uses orth:OrthologsCluster,
+      rdfs:label, mbgd:domain etc. on its OWN cluster/domain IRIs, so an unpinned cluster query
+      silently mixes per-taxon tables into the default one (×9.17 on clusters, see
+      default_vs_taxon_tables; ×3 on one gene's domains, see gene_domains).
+    virtuoso_system: "openlinksw virtrdf#, ldp#, owl#, DAV — Virtuoso internals, no biology."
+
+entity_counts:
+  # graph-pinned, measured 2026-10-21
+  default_clusters: 1432584        # orth:OrthologsCluster in <default>
+  default_domains: 13597685        # mbgd:Domain in <default> (= orth:Subgene = faldo:Region)
+  all_clusters_unpinned: 13136452  # default + 1,081 per-taxon tables — never report as "MBGD clusters"
+  genes: 144587731                 # orth:Gene in <gene> (COUNT(*) — see count_distinct_genes_fails)
+  cds: 136031627
+  pseudogenes: 5122957
+  genes_with_coordinates: 144587731  # mbgd:begin/end/strand/geneOrder on EVERY gene (COUNT(*) per predicate, 2026-12-01); strand "1" 72,500,582 / "-1" 72,087,149
+  trna: 2428108
+  genomes: 36188                   # mbgd:Genome
+  complete_genomes: 34079
+  draft_genomes: 2109
+  replicons: 267410                # mbgd:Chromosome 60,014 / Plasmid 40,477 / Contig 166,713 / Mitochondrion 205
+  ortholog_datasets: 1082          # orth:OrthologyDataset: default + 1,081 tax<taxid>
+  pangenome_tree_edges: 137174124  # orth:hasHomologous in <pangenomes> (cluster tree: taxon node -> sub-node / gene)
+
+global_gotchas:
+  - id: default_vs_taxon_tables
+    say: >
+      Every ortholog table uses the same classes and predicates, so an unpinned cluster query mixes
+      the default table with the 1,081 per-taxon tables: `?c a orth:OrthologsCluster` counts
+      13,136,452 unpinned vs 1,432,584 in the default table (×9.17), and the same IRI shapes differ
+      only in the dataset tag (cluster/2024-01_default_504 vs cluster/2024-01_tax543_6469). It does
+      not error and every row looks valid. FIX: pin GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/default>
+      (or one taxid/<taxid> graph) for any cluster, domain or member pattern.
+    check:
+      kind: ratio
+      date: "2026-10-21"
+      unpinned: |
+        PREFIX orth: <http://purl.org/net/orth#>
+        SELECT (COUNT(?c) AS ?n) WHERE { ?c a orth:OrthologsCluster }
+      pinned: |
+        PREFIX orth: <http://purl.org/net/orth#>
+        SELECT (COUNT(?c) AS ?n) WHERE { GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/default> { ?c a orth:OrthologsCluster } }
+      expect: {ratio: 9.17, tolerance: 0.02}
+
+  - id: hierarchical_membership
+    say: >
+      orth:hasHomologousMember is polymorphic: a cluster's members are genes, mbgd:Domain nodes, AND
+      lower-level cluster nodes of a taxonomic tree (cluster/2024-01_tax<taxid>_<n>), and a domain's
+      mbgd:gene may itself point at such a node. Neither "count the members" nor "keep the members
+      typed orth:Gene" gives the gene set. FIX: map each member to its node (domain → mbgd:gene,
+      else itself) and walk orth:hasHomologous* down to orth:Gene — cluster_all_genes, and upward
+      gene_to_default_cluster. The same recipe works for per-taxon clusters (taxon_dataset_clusters).
+
+  - id: function_codes_typed
+    say: >
+      mbgd:funcMbgd / funcCog / funcKegg / funcTigr are stored as "<code>"^^xsd:string while
+      rdfs:label and dct:description on the SAME cluster are plain literals. `mbgd:funcCog "2.1"`
+      returns 0 rows; `"2.1"^^xsd:string` returns 6,491 default clusters. FIX: type the code, or
+      compare with FILTER(STR(?code) = "2.1"); keep labels/descriptions plain.
+    check:
+      kind: zero_rows
+      date: "2026-10-21"
+      query: |
+        PREFIX mbgd: <http://purl.jp/bio/11/mbgd#>
+        SELECT ?c WHERE { GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/default> { ?c mbgd:funcCog "2.1" } } LIMIT 1
+
+  - id: count_distinct_genes_fails
+    say: >
+      COUNT(DISTINCT ?g) over all 144.6M genes does not finish ("SR171: Transaction timed out" after
+      ~75s, three runs out of three), while COUNT(*) over the same graph-pinned `?g a orth:Gene`
+      returns 144,587,731 in ~1.4s and is exact, because each gene carries one such triple in <gene>.
+      Big unscoped GROUP BYs over <gene> or <default> likewise hit the 60s ANYTIME limit, and
+      sampled subqueries over <gene> are often refused up front ("estimated execution time … exceeds
+      the limit of 400"). FIX: count whole classes with COUNT(*) inside one GRAPH; scope everything
+      else through an organism (mbgd:organism), a cluster or a taxon first.
+    check:
+      kind: error
+      date: "2026-10-21"
+      expect: {timeout_s: 60}
+      query: |
+        PREFIX orth: <http://purl.org/net/orth#>
+        SELECT (COUNT(DISTINCT ?g) AS ?n) WHERE { GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/gene> { ?g a orth:Gene } }
+
+examples:
+  - id: gene_lookup
+    intent: core attributes of one gene by its MBGD IRI (organism code + locus tag), across the gene/organism/chromosome graphs
+    question: "What is E. coli K-12 recA (eco:b2699): its product, gene type, protein accession, length, replicon and position?"
+    complexity: basic
+    sparql: |
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      PREFIX dct: <http://purl.org/dc/terms/>
+      PREFIX orth: <http://purl.org/net/orth#>
+      PREFIX mbgd: <http://purl.jp/bio/11/mbgd#>
+      SELECT ?symbol ?product ?type ?orgName ?protein ?aaLength ?replicon ?begin ?end ?strand ?order
+      WHERE {
+        VALUES ?gene { <https://mbgd.nibb.ac.jp/rdf/resource/gene/eco:B2699> }   # locus part is UPPER case
+        GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/gene> {
+          ?gene a ?type ; rdfs:label ?symbol ; dct:description ?product ;
+                mbgd:organism ?org ; mbgd:nucSeq ?nucseq ;
+                mbgd:begin ?begin ; mbgd:end ?end ; mbgd:strand ?strand ; mbgd:geneOrder ?order .
+          FILTER(?type != orth:Gene)                       # every gene is orth:Gene + one subtype
+          OPTIONAL { ?gene mbgd:protein ?protein ; mbgd:aaLength ?aaLength }   # CDS only
+        }
+        GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/organism>   { ?org rdfs:label ?orgName }
+        GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/chromosome> { ?nucseq rdfs:label ?replicon }
+      }
+    verified: {row_count: 1, has_values: ["recA", "CDS", "NP_417179.1", 353, "Escherichia coli K-12 MG1655", "Chromosome 1", 2822708, 2823769, "-1", 2790], date: "2026-12-01"}
+    teaches: "Gene IRI = resource/gene/<org code>:<LOCUS>; the subtype (mbgd:CDS/tRNA/rRNA/pseudo/ncRNA…) sits beside orth:Gene; protein is an NCBI protein IRI (mbgd:protein, = sio:SIO_010078). Every gene carries its position on its mbgd:nucSeq replicon: mbgd:begin/end (1-based nt, xsd:integer), mbgd:strand (\"1\" or \"-1\") and mbgd:geneOrder (serial number in the genome) — gene_neighbors uses them."
+    traps_avoided:
+      - "rdfs:label is the gene SYMBOL and is often the empty string \"\" (e.g. aar:ACEAR_RS00005); dct:description (the product) is the field that is always filled."
+      - "mbgd:protein / mbgd:aaLength exist only on CDS genes — keep them OPTIONAL or tRNA/rRNA/pseudo rows vanish."
+
+  - id: gene_neighbors
+    intent: genomic neighbourhood of a gene (operon / gene-context use cases) via mbgd:geneOrder, kept on the same replicon
+    question: "Which genes flank E. coli K-12 recA (eco:b2699) on the chromosome, three on each side, and on which strand are they?"
+    complexity: intermediate
+    sparql: |
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      PREFIX dct: <http://purl.org/dc/terms/>
+      PREFIX mbgd: <http://purl.jp/bio/11/mbgd#>
+      SELECT ?order ?gene ?symbol ?begin ?end ?strand ?product
+      WHERE {
+        GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/gene> {
+          <https://mbgd.nibb.ac.jp/rdf/resource/gene/eco:B2699> mbgd:organism ?org ;
+                mbgd:nucSeq ?nucseq ; mbgd:geneOrder ?o .
+          ?gene mbgd:organism ?org ; mbgd:nucSeq ?nucseq ;     # same genome AND same replicon
+                mbgd:geneOrder ?order ; mbgd:begin ?begin ; mbgd:end ?end ; mbgd:strand ?strand ;
+                rdfs:label ?symbol ; dct:description ?product .
+          FILTER(?order >= ?o - 3 && ?order <= ?o + 3)
+        }
+      }
+      ORDER BY ?order
+    verified: {row_count: 7, has_values: ["csrA", "alaS", "recX", "recA", "pncC", "mltB", "srlA", 2790, "-1"], date: "2026-12-01", runtime: "<1s"}
+    teaches: "mbgd:geneOrder numbers a genome's genes consecutively (replicon by replicon, then by start position), so ±N on it inside one organism is the neighbourhood; recX-recA share the reverse strand (a known operon) while srlA flips to \"1\". Anchor on the organism (mbgd:organism) before filtering on geneOrder."
+    traps_avoided:
+      - say: "mbgd:strand is a PLAIN literal \"1\"/\"-1\" (DATATYPE() reports xsd:string): `mbgd:strand \"-1\"` matches 2,296 eco genes, but the integer `mbgd:strand -1` and the typed `\"-1\"^^xsd:string` both return 0 — the opposite of the func* codes (gotcha function_codes_typed). Compare with FILTER(STR(?strand) = \"-1\") if unsure."
+        check:
+          kind: zero_rows
+          date: "2026-12-01"
+          query: |
+            PREFIX mbgd: <http://purl.jp/bio/11/mbgd#>
+            SELECT ?g WHERE { GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/gene> {
+              ?g mbgd:organism <https://mbgd.nibb.ac.jp/rdf/resource/organism/eco> ; mbgd:strand -1 } } LIMIT 1
+      - say: "geneOrder runs ACROSS replicons: in Vibrio cholerae (vch) Chromosome I holds 1-2653 and Chromosome II continues at 2654, so order ±N near a boundary silently pulls genes from the other replicon unless mbgd:nucSeq is also shared. It also does not wrap around a circular chromosome — the first and last genes are not numbered as neighbours."
+        check:
+          kind: count
+          date: "2026-12-01"
+          query: |
+            PREFIX mbgd: <http://purl.jp/bio/11/mbgd#>
+            SELECT (MIN(?o) AS ?n) WHERE { GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/gene> {
+              ?g mbgd:organism <https://mbgd.nibb.ac.jp/rdf/resource/organism/vch> ;
+                 mbgd:nucSeq <https://mbgd.nibb.ac.jp/rdf/resource/nucseq/165> ; mbgd:geneOrder ?o } }
+          expect: {value: 2654, tolerance: 0.0}
+      - say: "mbgd:begin is always the LOWER coordinate (begin <= end on every gene, both strands), so for a \"-1\" gene the start codon is at mbgd:end, not mbgd:begin; upstream of a reverse-strand gene means larger coordinates."
+        check:
+          kind: zero_rows
+          date: "2026-12-01"
+          query: |
+            PREFIX mbgd: <http://purl.jp/bio/11/mbgd#>
+            SELECT ?g WHERE { GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/gene> {
+              ?g mbgd:organism <https://mbgd.nibb.ac.jp/rdf/resource/organism/eco> ; mbgd:begin ?b ; mbgd:end ?e FILTER(?b > ?e) } } LIMIT 1
+
+  - id: enum_organisms_in_taxon
+    intent: enumerate ALL genomes under a taxon via the precomputed ancestor closure (mbgd:inTaxon), not the genus string
+    question: "How many complete genomes in MBGD belong to the genus Bacillus (NCBI taxon 1386)?"
+    complexity: basic
+    sparql: |
+      PREFIX mbgd: <http://purl.jp/bio/11/mbgd#>
+      SELECT (COUNT(DISTINCT ?org) AS ?n)
+      WHERE {
+        GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/organism_in_taxon> {
+          ?org mbgd:inTaxon <http://identifiers.org/taxonomy/1386> }   # any rank; includes the genome's own taxid
+      }
+    verified: {n: 1233, date: "2026-10-21"}
+    teaches: "mbgd:inTaxon lists EVERY NCBI ancestor of a genome (current taxonomy), so one triple pattern enumerates a genus, family, phylum … with no property path."
+    traps_avoided:
+      - say: "The string `mbgd:genus \"Bacillus\"` (in <organism>) returns 1,380, not 1,233: it is MBGD's own genus field and keeps 137 complete genomes NCBI has since moved out of Bacillus (Priestia, Shouchella, Metabacillus …) plus 15 drafts. Use the taxon IRI."
+        check:
+          kind: count
+          date: "2026-10-21"
+          query: |
+            PREFIX mbgd: <http://purl.jp/bio/11/mbgd#>
+            SELECT (COUNT(DISTINCT ?o) AS ?n) WHERE { GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/organism> { ?o mbgd:genus "Bacillus" } }
+          expect: {value: 1380, tolerance: 0.02}
+      - say: "<organism_in_taxon> covers COMPLETE genomes only: 34,079 genomes, 0 of the 2,109 mbgd:DraftGenome. For drafts use mbgd:taxon (the genome's own taxid, in <organism>) and walk up in the DDBJ taxonomy graph."
+        check:
+          kind: zero_rows
+          date: "2026-10-21"
+          query: |
+            PREFIX mbgd: <http://purl.jp/bio/11/mbgd#>
+            SELECT ?o WHERE { GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/organism_in_taxon> { ?o mbgd:inTaxon ?t }
+                              GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/organism> { ?o a mbgd:DraftGenome } } LIMIT 1
+      - say: "Prefer mbgd:inTaxon over the rank-specific mbgd:inGenus (<genome2taxhigher>), which lags it: inGenus 1386 gives 1,237, including 4 genomes current taxonomy puts elsewhere (bwh = Metabacillus harenarius)."
+        check:
+          kind: count
+          date: "2026-10-21"
+          query: |
+            PREFIX mbgd: <http://purl.jp/bio/11/mbgd#>
+            SELECT (COUNT(DISTINCT ?o) AS ?n) WHERE { GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/genome2taxhigher> { ?o mbgd:inGenus <http://identifiers.org/taxonomy/1386> } }
+          expect: {value: 1237, tolerance: 0.02}
+
+  - id: organism_replicons
+    intent: a genome's replicons (chromosomes/plasmids/contigs) with length, gene count, topology and INSDC/RefSeq record
+    question: "Which replicons make up the Vibrio cholerae N16961 genome (MBGD code vch), and how long are they?"
+    complexity: basic
+    sparql: |
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      PREFIX mbgd: <http://purl.jp/bio/11/mbgd#>
+      SELECT ?replicon ?label ?length ?nGenes ?nuccore
+             (GROUP_CONCAT(DISTINCT STRAFTER(STR(?t), "#"); separator=",") AS ?types)
+      WHERE {
+        GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/chromosome> {
+          ?replicon mbgd:organism <https://mbgd.nibb.ac.jp/rdf/resource/organism/vch> ;
+                    rdfs:label ?label ; a ?t .
+          OPTIONAL { ?replicon mbgd:nucLength ?length }
+          OPTIONAL { ?replicon mbgd:geneCount ?nGenes }
+          OPTIONAL { ?replicon rdfs:seeAlso ?nuccore }
+        }
+      }
+      GROUP BY ?replicon ?label ?length ?nGenes ?nuccore
+      ORDER BY ?label
+    verified: {row_count: 2, has_values: ["Chromosome I", "Chromosome II", 2961149, "NC_002506.1"], date: "2026-10-21"}
+    teaches: "Replicons are nucseq/<n> IRIs in the graph named <chromosome>, linked by mbgd:organism; each carries one kind type (Chromosome/Plasmid/Contig/Mitochondrion) and one topology type (Circular/Linear)."
+    traps_avoided:
+      - say: "mbgd:nucLength and mbgd:geneCount are present on only 111,817 and 95,417 of the 267,410 replicons (mostly missing on draft contigs) — keep them OPTIONAL. Genome-level totals are mbgd:sumNucLength / mbgd:sumGeneCount on the ORGANISM IRI, but stored in <chromosome>, not <organism>."
+        check:
+          kind: count
+          date: "2026-10-21"
+          query: |
+            PREFIX mbgd: <http://purl.jp/bio/11/mbgd#>
+            SELECT (COUNT(*) AS ?n) WHERE { GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/chromosome> { ?r mbgd:nucLength ?len } }
+          expect: {value: 111817, tolerance: 0.02}
+
+  - id: cluster_by_symbol
+    intent: find default-table ortholog clusters by representative gene symbol (rdfs:label), pinned to the default graph
+    question: "Which ortholog clusters in the MBGD default table are labelled recA, and which is the largest?"
+    complexity: intermediate
+    sparql: |
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      PREFIX dct: <http://purl.org/dc/terms/>
+      PREFIX orth: <http://purl.org/net/orth#>
+      SELECT ?cluster ?id ?description (COUNT(?m) AS ?nMembers)
+      WHERE {
+        GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/default> {
+          ?cluster rdfs:label "recA" ; dct:identifier ?id ; dct:description ?description ;
+                   orth:hasHomologousMember ?m .
+        }
+      }
+      GROUP BY ?cluster ?id ?description
+      ORDER BY DESC(?nMembers)
+    verified: {row_count: 50, has_values: ["504", "2665"], date: "2026-10-21", note: "504 'RecA recombinase protein' has 4,468 member triples — which is NOT its gene count (35,738; see cluster_all_genes)"}
+    teaches: "rdfs:label on a cluster is a representative gene symbol (plain literal, exact match); one gene symbol is split over many clusters (50 for recA), so rank them rather than taking the first."
+    traps_avoided:
+      - say: "Unpinned, the same label matches 1,122 clusters (×22.4) — the per-taxon tables reuse the symbol (gotcha default_vs_taxon_tables)."
+        check:
+          kind: ratio
+          date: "2026-10-21"
+          unpinned: |
+            PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+            PREFIX orth: <http://purl.org/net/orth#>
+            SELECT (COUNT(DISTINCT ?c) AS ?n) WHERE { ?c a orth:OrthologsCluster ; rdfs:label "recA" }
+          pinned: |
+            PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+            PREFIX orth: <http://purl.org/net/orth#>
+            SELECT (COUNT(DISTINCT ?c) AS ?n) WHERE { GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/default> { ?c a orth:OrthologsCluster ; rdfs:label "recA" } }
+          expect: {ratio: 22.44, tolerance: 0.05}
+      - say: "Symbol lookup only reaches a minority of clusters: 1,342,593 of 1,432,584 default clusters (93.7%) have rdfs:label \"\". For a functional term, search dct:description instead (cluster_by_description)."
+        check:
+          kind: count
+          date: "2026-10-21"
+          query: |
+            PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+            PREFIX orth: <http://purl.org/net/orth#>
+            SELECT (COUNT(*) AS ?n) WHERE { GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/default> { ?c a orth:OrthologsCluster ; rdfs:label "" } }
+          expect: {value: 1342593, tolerance: 0.02}
+
+  - id: cluster_by_description
+    intent: keyword search over cluster product descriptions with Virtuoso bif:contains, inside the default graph
+    question: "Which default-table ortholog clusters are nitrogenase-related?"
+    complexity: intermediate
+    sparql: |
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      PREFIX dct: <http://purl.org/dc/terms/>
+      SELECT ?cluster ?id ?label ?description
+      WHERE {
+        GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/default> {
+          ?cluster dct:description ?description ; dct:identifier ?id ; rdfs:label ?label .
+          ?description bif:contains '"nitrogenase"' .
+        }
+      }
+      ORDER BY ?id
+    verified: {row_count: 29, has_values: ["11547", "nifW", "3093"], date: "2026-10-21"}
+    teaches: "MBGD carries no functional ontology terms on clusters (only the coded func* categories), and 94% of cluster labels are empty, so the product description is the only text handle; bif:contains on it is indexed and returns in well under a second."
+    traps_avoided:
+      - "FILTER(CONTAINS(...)) / REGEX on dct:description scans 1.4M default literals (and 13M unpinned); bif:contains uses the full-text index. Keep the GRAPH pin — the same words appear in every per-taxon table."
+
+  - id: cluster_all_genes
+    intent: expand a default-table cluster to its real genes and organisms through the hierarchical cluster tree
+    question: "How many genes, in how many organisms, make up MBGD default ortholog cluster 504 (RecA)?"
+    complexity: advanced
+    sparql: |
+      PREFIX orth: <http://purl.org/net/orth#>
+      PREFIX mbgd: <http://purl.jp/bio/11/mbgd#>
+      SELECT (COUNT(DISTINCT ?gene) AS ?nGenes) (COUNT(DISTINCT ?org) AS ?nOrganisms)
+      WHERE {
+        GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/default> {
+          <https://mbgd.nibb.ac.jp/rdf/resource/cluster/2024-01_default_504> orth:hasHomologousMember ?m .
+          OPTIONAL { ?m mbgd:gene ?x }                   # a domain member points at a gene OR a tree node
+        }
+        BIND(COALESCE(?x, ?m) AS ?node)
+        ?node orth:hasHomologous* ?gene .                # tree in <pangenomes>; zero hops when ?node is a gene
+        GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/gene> { ?gene a orth:Gene ; mbgd:organism ?org }
+      }
+    verified: {row_count: 1, has_values: [35738, 33393], date: "2026-10-21", runtime: "0.3s"}
+    teaches: "The default table is hierarchical: members are genes, domains and taxon-tree nodes (cluster/2024-01_tax<taxid>_<n>); domain → mbgd:gene → orth:hasHomologous* reaches every gene. To list genes instead of counting, SELECT DISTINCT ?gene — each gene is reachable both as a member and through its domain."
+    traps_avoided:
+      - say: "Counting members (the naive 'cluster size') gives 4,468 — a mix of genes, domains and tree nodes, ×0.125 of the real 35,738."
+        check:
+          kind: count
+          date: "2026-10-21"
+          query: |
+            PREFIX orth: <http://purl.org/net/orth#>
+            SELECT (COUNT(DISTINCT ?m) AS ?n) WHERE { GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/default> {
+              <https://mbgd.nibb.ac.jp/rdf/resource/cluster/2024-01_default_504> orth:hasHomologousMember ?m } }
+          expect: {value: 4468, tolerance: 0.02}
+      - say: "Keeping only members typed orth:Gene gives 1,046 genes — a 34× undercount, silently, because most genomes enter the default table through a tree node rather than directly."
+        check:
+          kind: count
+          date: "2026-10-21"
+          query: |
+            PREFIX orth: <http://purl.org/net/orth#>
+            SELECT (COUNT(DISTINCT ?m) AS ?n) WHERE {
+              GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/default> { <https://mbgd.nibb.ac.jp/rdf/resource/cluster/2024-01_default_504> orth:hasHomologousMember ?m }
+              GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/gene> { ?m a orth:Gene } }
+          expect: {value: 1046, tolerance: 0.02}
+      - say: "Use `*`, not one hop: the tree is several levels deep (genus node → species node → gene). Direct genes plus a single orth:hasHomologous step from the tree nodes gives 665 of the 4,181 genes for dnaA cluster 13484."
+        check:
+          kind: count
+          date: "2026-10-21"
+          query: |
+            PREFIX orth: <http://purl.org/net/orth#>
+            SELECT (COUNT(DISTINCT ?gene) AS ?n) WHERE {
+              { GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/default> { <https://mbgd.nibb.ac.jp/rdf/resource/cluster/2024-01_default_13484> orth:hasHomologousMember ?gene }
+                FILTER(STRSTARTS(STR(?gene), "https://mbgd.nibb.ac.jp/rdf/resource/gene/")) }
+              UNION
+              { GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/default> { <https://mbgd.nibb.ac.jp/rdf/resource/cluster/2024-01_default_13484> orth:hasHomologousMember ?tc }
+                FILTER(STRSTARTS(STR(?tc), "https://mbgd.nibb.ac.jp/rdf/resource/cluster/"))
+                GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/pangenomes> { ?tc orth:hasHomologous ?gene } } }
+          expect: {value: 665, tolerance: 0.02}
+
+  - id: gene_to_default_cluster
+    intent: from a gene, find the default-table cluster(s) it belongs to by walking UP the cluster tree
+    question: "Which MBGD default ortholog clusters contain E. coli K-12 dnaA (eco:b3702)?"
+    complexity: advanced
+    sparql: |
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      PREFIX dct: <http://purl.org/dc/terms/>
+      PREFIX orth: <http://purl.org/net/orth#>
+      PREFIX mbgd: <http://purl.jp/bio/11/mbgd#>
+      SELECT DISTINCT ?cluster ?id ?label ?description
+      WHERE {
+        ?node orth:hasHomologous* <https://mbgd.nibb.ac.jp/rdf/resource/gene/eco:B3702> .
+        GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/default> {
+          ?domain mbgd:gene ?node .
+          ?cluster orth:hasHomologousMember ?domain ;
+                   dct:identifier ?id ; rdfs:label ?label ; dct:description ?description .
+        }
+      }
+      ORDER BY ?id
+    verified: {row_count: 2, has_values: ["1069", "3283"], date: "2026-10-21"}
+    teaches: "Walk orth:hasHomologous* upward from the gene to whatever node the default table's domain points at; zero hops covers genes that sit in the table directly (aar:ACEAR_RS00005 → 1069, 13484, 23682). One gene can land in several default clusters, one per domain."
+    traps_avoided:
+      - say: "The direct route `?domain mbgd:gene <gene>` (or `?cluster orth:hasHomologousMember <gene>`) in <default> returns 0 rows for eco:B3702 — E. coli enters the default table only through tree nodes."
+        check:
+          kind: zero_rows
+          date: "2026-10-21"
+          query: |
+            PREFIX orth: <http://purl.org/net/orth#>
+            PREFIX mbgd: <http://purl.jp/bio/11/mbgd#>
+            SELECT ?c WHERE { GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/default> {
+              { ?d mbgd:gene <https://mbgd.nibb.ac.jp/rdf/resource/gene/eco:B3702> . ?c orth:hasHomologousMember ?d }
+              UNION { ?c orth:hasHomologousMember <https://mbgd.nibb.ac.jp/rdf/resource/gene/eco:B3702> } } } LIMIT 1
+
+  - id: gene_domains
+    intent: a multi-domain gene's domain split (amino-acid ranges) and the default cluster each domain falls into
+    question: "How is the Acetohalobium arabaticum DnaA protein (aar:ACEAR_RS00005) split into ortholog domains?"
+    complexity: intermediate
+    sparql: |
+      PREFIX dct: <http://purl.org/dc/terms/>
+      PREFIX orth: <http://purl.org/net/orth#>
+      PREFIX mbgd: <http://purl.jp/bio/11/mbgd#>
+      SELECT ?n ?begin ?end ?clusterId
+      WHERE {
+        GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/default> {
+          <https://mbgd.nibb.ac.jp/rdf/resource/gene/aar:ACEAR_RS00005> mbgd:domain ?d .
+          ?d dct:identifier ?n ; mbgd:domainBegin ?begin ; mbgd:domainEnd ?end .
+          ?cluster orth:hasHomologousMember ?d ; dct:identifier ?clusterId .
+        }
+      }
+      ORDER BY ?begin
+    verified: {row_count: 3, has_values: ["13484", "23682", "1069", 449], date: "2026-10-21"}
+    teaches: "gene → mbgd:domain → domain node (domain/2024-01_<dataset>/<gene>/<n>) carrying mbgd:domainBegin/domainEnd (aa coordinates, also as faldo:begin/end ExactPositions); each domain is a member of exactly one cluster per table."
+    traps_avoided:
+      - say: "mbgd:domain is asserted once per TABLE: unpinned, this gene has 9 domains (3 default + 6 in taxid/2, 1239, 186801, 53433), each with its own coordinates, mixing per-taxon splits into the answer."
+        check:
+          kind: ratio
+          date: "2026-10-21"
+          unpinned: |
+            PREFIX mbgd: <http://purl.jp/bio/11/mbgd#>
+            SELECT (COUNT(DISTINCT ?d) AS ?n) WHERE { <https://mbgd.nibb.ac.jp/rdf/resource/gene/aar:ACEAR_RS00005> mbgd:domain ?d }
+          pinned: |
+            PREFIX mbgd: <http://purl.jp/bio/11/mbgd#>
+            SELECT (COUNT(DISTINCT ?d) AS ?n) WHERE { GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/default> { <https://mbgd.nibb.ac.jp/rdf/resource/gene/aar:ACEAR_RS00005> mbgd:domain ?d } }
+          expect: {ratio: 3.0, tolerance: 0.0}
+
+  - id: taxon_dataset_clusters
+    intent: the per-taxon ortholog tables a gene is clustered in, with taxon names and expanded gene counts
+    question: "In which taxon-specific MBGD ortholog tables is E. coli recA clustered, and how many genes does each of those clusters hold?"
+    complexity: advanced
+    sparql: |
+      PREFIX orth: <http://purl.org/net/orth#>
+      PREFIX mbgd: <http://purl.jp/bio/11/mbgd#>
+      PREFIX void: <http://rdfs.org/ns/void#>
+      PREFIX obo: <http://purl.obolibrary.org/obo/>
+      PREFIX taxo: <http://ddbj.nig.ac.jp/ontologies/taxonomy/>
+      SELECT ?dataset ?taxonName ?organismsInTable ?cluster (COUNT(DISTINCT ?gene) AS ?nGenes)
+      WHERE {
+        GRAPH ?g { ?cluster orth:hasHomologousMember <https://mbgd.nibb.ac.jp/rdf/resource/gene/eco:B2699> ;
+                            void:inDataset ?dataset }
+        FILTER(?dataset != <https://mbgd.nibb.ac.jp/rdf/resource/default>)
+        ?dataset obo:RO_0002162 ?taxon ; mbgd:organismCount ?organismsInTable .
+        GRAPH <http://ddbj.nig.ac.jp/ontologies/taxonomy/> { ?taxon taxo:scientificName ?taxonName }
+        GRAPH ?g { ?cluster orth:hasHomologousMember ?m . OPTIONAL { ?m mbgd:gene ?x } }
+        BIND(COALESCE(?x, ?m) AS ?node)
+        ?node orth:hasHomologous* ?gene .
+        GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/gene> { ?gene a orth:Gene }
+      }
+      GROUP BY ?dataset ?taxonName ?organismsInTable ?cluster
+      ORDER BY ?organismsInTable
+    verified: {row_count: 6, has_values: ["tax543", "Enterobacteriaceae", 133, "tax2", 1503, "tax562", 3113], date: "2026-11-06", runtime: "0.07s"}
+    teaches: "Each per-taxon table is its own graph (taxid/<taxid>) and dataset (resource/tax<taxid>, obo:RO_0002162 → its taxon); binding ?g to the graph that holds the gene's membership keeps the expansion inside that table. The same member/tree recipe applies."
+    traps_avoided:
+      - say: "Above species level a per-taxon table covers a REPRESENTATIVE genome set, not every genome under the taxon: tax543 (Enterobacteriaceae) has mbgd:organismCount 134 while 8,394 complete Enterobacteriaceae genomes are in MBGD. For all genomes, use the default table (cluster_all_genes)."
+        check:
+          kind: count
+          date: "2026-10-21"
+          query: |
+            PREFIX mbgd: <http://purl.jp/bio/11/mbgd#>
+            SELECT (COUNT(DISTINCT ?o) AS ?n) WHERE { GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/organism_in_taxon> { ?o mbgd:inTaxon <http://identifiers.org/taxonomy/543> } }
+          expect: {value: 8394, tolerance: 0.02}
+      - say: "A SPECIES-level table, by contrast, holds every complete genome of the species: tax562 (E. coli) has mbgd:organismCount 3,134, the same as the complete genomes under taxon 562, so its recA cluster (2024-01_tax562_7405) expands to 3,113 genes."
+        check:
+          kind: ratio
+          date: "2026-11-06"
+          numerator: |
+            PREFIX mbgd: <http://purl.jp/bio/11/mbgd#>
+            SELECT ?n WHERE { GRAPH <https://mbgd.nibb.ac.jp/rdf/taxid/562> { <https://mbgd.nibb.ac.jp/rdf/resource/tax562> mbgd:organismCount ?n } }
+          denominator: |
+            PREFIX mbgd: <http://purl.jp/bio/11/mbgd#>
+            SELECT (COUNT(DISTINCT ?o) AS ?n) WHERE { GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/organism_in_taxon> { ?o mbgd:inTaxon <http://identifiers.org/taxonomy/562> } }
+          expect: {ratio: 1.0, tolerance: 0.0}
+      - say: "Only 1,081 taxa have a table — e.g. there is none for genus Escherichia (561), whose closest tables are tax562 (species) and tax543 (family). A tree node of an untabled taxon (cluster/2024-01_tax561_8943) still exists in <pangenomes> and expands to genes, but has no dataset membership, label or description of its own."
+        check:
+          kind: absent
+          date: "2026-11-06"
+          query: |
+            PREFIX orth: <http://purl.org/net/orth#>
+            PREFIX obo: <http://purl.obolibrary.org/obo/>
+            SELECT ?d WHERE { ?d a orth:OrthologyDataset ; obo:RO_0002162 <http://identifiers.org/taxonomy/561> } LIMIT 1
+
+  - id: enum_clusters_by_cog_code
+    intent: enumerate ALL default clusters in one coded functional category (typed-literal match)
+    question: "How many default-table ortholog clusters fall in the COG category 'Replication, recombination and repair' (code 2.1)?"
+    complexity: basic
+    sparql: |
+      PREFIX mbgd: <http://purl.jp/bio/11/mbgd#>
+      PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+      SELECT (COUNT(DISTINCT ?cluster) AS ?n)
+      WHERE {
+        GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/default> { ?cluster mbgd:funcCog "2.1"^^xsd:string }
+      }
+    verified: {n: 6491, date: "2026-10-21"}
+    teaches: "The four category predicates (funcMbgd, funcCog, funcKegg, funcTigr) carry one code per cluster as \"<major>.<minor>\"^^xsd:string; the set-level route for 'all clusters in category X' is an exact typed match (gotcha function_codes_typed)."
+    traps_avoided:
+      - say: "The code labels are NOT in the RDF (see schema_delta for COG and the per-scheme lists); and one 'unknown' code dominates each scheme (funcCog \"4.2\" is on 1,301,146 of 1,432,584 default clusters), so a category count is not a measure of annotation coverage."
+        check:
+          kind: count
+          date: "2026-10-21"
+          query: |
+            PREFIX mbgd: <http://purl.jp/bio/11/mbgd#>
+            PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+            SELECT (COUNT(*) AS ?n) WHERE { GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/default> { ?c mbgd:funcCog "4.2"^^xsd:string } }
+          expect: {value: 1301146, tolerance: 0.02}
+
+  - id: agg_genomes_per_phylum
+    intent: aggregate complete genomes by phylum, joining the ancestor closure to DDBJ taxonomy ranks on the same endpoint
+    question: "How many complete genomes does MBGD have per phylum?"
+    complexity: aggregation
+    sparql: |
+      PREFIX mbgd: <http://purl.jp/bio/11/mbgd#>
+      PREFIX taxo: <http://ddbj.nig.ac.jp/ontologies/taxonomy/>
+      SELECT ?phylum (COUNT(DISTINCT ?org) AS ?nGenomes)
+      WHERE {
+        GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/organism_in_taxon> { ?org mbgd:inTaxon ?taxon }
+        GRAPH <http://ddbj.nig.ac.jp/ontologies/taxonomy/> { ?taxon taxo:rank taxo:Phylum ; taxo:scientificName ?phylum }
+      }
+      GROUP BY ?phylum
+      ORDER BY DESC(?nGenomes)
+      LIMIT 10
+    verified: {min_rows: 10, has_values: ["Pseudomonadota", 18613, "Bacillota", 7557], date: "2026-10-21", total_with_phylum: 34056}
+    teaches: "Rank lives in the DDBJ graph (taxo:rank taxo:Phylum), not in MBGD; filtering inTaxon by rank avoids the lagging inPhylum predicate. COUNT(DISTINCT ?org) per group keeps the figure exact."
+    traps_avoided:
+      - say: "Counts COMPLETE genomes only (drafts are absent from <organism_in_taxon>); 34,056 of the 34,079 complete genomes have a phylum-rank ancestor, so 23 fall out of every group."
+        check:
+          kind: count
+          date: "2026-10-21"
+          query: |
+            PREFIX mbgd: <http://purl.jp/bio/11/mbgd#>
+            PREFIX taxo: <http://ddbj.nig.ac.jp/ontologies/taxonomy/>
+            SELECT (COUNT(DISTINCT ?o) AS ?n) WHERE {
+              GRAPH <https://mbgd.nibb.ac.jp/rdf/resource/organism_in_taxon> { ?o mbgd:inTaxon ?t }
+              GRAPH <http://ddbj.nig.ac.jp/ontologies/taxonomy/> { ?t taxo:rank taxo:Phylum } }
+          expect: {value: 34056, tolerance: 0.02}
+      - "Use taxo:scientificName or rdfs:label from the DDBJ graph for names — MBGD's own mbgd:genus/species strings are legacy names (enum_organisms_in_taxon)."
+
+  - id: xdb_dataset_ranks
+    intent: "cross-DB: MBGD per-taxon ortholog datasets × DDBJ taxonomy ranks, joined on the shared identifiers.org taxon IRI"
+    question: "At which taxonomic ranks does MBGD provide taxon-specific ortholog tables, and how many at each?"
+    complexity: cross_db
+    endpoint_name: mbgd
+    sparql: |
+      PREFIX orth: <http://purl.org/net/orth#>
+      PREFIX obo: <http://purl.obolibrary.org/obo/>
+      PREFIX taxo: <http://ddbj.nig.ac.jp/ontologies/taxonomy/>
+      SELECT ?rank (COUNT(DISTINCT ?dataset) AS ?nTables)
+      WHERE {
+        ?dataset a orth:OrthologyDataset ; obo:RO_0002162 ?taxon .     # each typed in its own taxid/<id> graph
+        GRAPH <http://ddbj.nig.ac.jp/ontologies/taxonomy/> { ?taxon taxo:rank ?rank }
+      }
+      GROUP BY ?rank
+      ORDER BY DESC(?nTables)
+    verified: {row_count: 7, has_values: ["Species", 514, "Genus", 208, "Phylum", 26], date: "2026-10-21"}
+    teaches: "MBGD's http://identifiers.org/taxonomy/<id> IRIs are the DDBJ taxonomy graph's own subjects, so the join is a plain shared-variable GRAPH join with no ID conversion."
+    traps_avoided:
+      - say: "Superkingdom-level tables (tax2 Bacteria, tax2157 Archaea, tax2759 Eukaryota) come back with rank IRI taxo: itself (the namespace, i.e. no rank value), and 3 tables (tax1644055, tax1644060, tax1963271) have no DDBJ rank at all — 1,078 of the 1,081 join."
+        check:
+          kind: count
+          date: "2026-10-21"
+          query: |
+            PREFIX orth: <http://purl.org/net/orth#>
+            PREFIX obo: <http://purl.obolibrary.org/obo/>
+            PREFIX taxo: <http://ddbj.nig.ac.jp/ontologies/taxonomy/>
+            SELECT (COUNT(DISTINCT ?d) AS ?n) WHERE { ?d a orth:OrthologyDataset ; obo:RO_0002162 ?t .
+              GRAPH <http://ddbj.nig.ac.jp/ontologies/taxonomy/> { ?t taxo:rank ?r } }
+          expect: {value: 1078, tolerance: 0.0}
+      - "The dataset IRI (resource/tax<id>) is not the graph IRI (rdf/taxid/<id>); FROM/GRAPH needs the latter."
+
+schema_delta:
+  - >
+    Function-category codes ("<major>.<minor>", sometimes major only, e.g. "19") have no labels in
+    the RDF. COG (mbgd:funcCog): 1 Metabolism — 1.1 amino acid, 1.2 nucleotide, 1.3 lipid, 1.4 coenzyme,
+    1.5 carbohydrate (each "transport and metabolism"), 1.6 energy production and conversion, 1.7 inorganic
+    ion transport, 1.8 secondary metabolites; 2 Information storage and processing — 2.1 replication,
+    recombination and repair, 2.2 chromatin, 2.3 transcription, 2.4 RNA processing, 2.5 translation/ribosome;
+    3 Cellular processes and signaling — 3.1 trafficking/secretion, 3.2 PTM/protein turnover/chaperones,
+    3.3 signal transduction, 3.4 cell wall/membrane/envelope, 3.5 cell cycle/division, 3.6 motility,
+    3.7 defense, 3.8 cytoskeleton, 3.9 nuclear structure, 3.10 extracellular structures, 3.11 mobilome;
+    4 Poorly characterized — 4.1 general function prediction only, 4.2 function unknown. The "unknown"
+    codes that dominate each scheme: COG 4.2, KEGG 99.1, TIGR 19, MBGD 15.1. Full lists:
+    https://mbgd.nibb.ac.jp/htbin/function_category.pl?func_db=COG (also =KEGG, =TIGR, =MBGD).
+  - "Genome attributes in <organism>: mbgd:species / strain / family / abbrev / spid (strain missing on 1,580 genomes), dct:issued (date), dct:references (pubmed IRI, 7,255 genomes), up:organism (purl.uniprot.org/taxonomy/<id>), and NCBI assembly statistics on complete genomes (mbgd:assembly = NCBI datasets URL, assemblyLevel, assemblyTotalLength, assemblyContigN50 …)."
+  - "Cluster scores in <default>: mbgd:score and mbgd:dist (xsd:decimal); taxon-tree nodes carry 0 for both."
+  - "Ortholog dataset nodes (resource/default, resource/tax<id>): pav:version \"2024-01\", void:dataDump (Turtle dump URL), foaf:page, and — on tax tables — mbgd:organism (member genomes) + mbgd:organismCount; the default dataset lists no organisms."
+  - "Every gene, genome and cluster has foaf:page → its MBGD web page; obo:RO_0002162 duplicates mbgd:taxon on genes and genomes."
+
+id_join_map:
+  stable_anchor: >
+    gene/<org code>:<LOCUS> (locus UPPER case: eco:B2699; dct:identifier holds the same string),
+    organism/<code> (eco, vch; draft genomes gmNNNNN), cluster/2024-01_<dataset>_<n> with dataset
+    "default" or "tax<taxid>" (dct:identifier = "<n>" as a STRING), nucseq/<n>. The "2024-01"
+    release tag is part of every cluster/domain IRI — re-check it after a new MBGD release.
+  same_endpoint_joins:
+    ddbj_taxonomy: "mbgd:taxon / mbgd:inTaxon / obo:RO_0002162 → http://identifiers.org/taxonomy/<id>, the subject IRIs of <http://ddbj.nig.ac.jp/ontologies/taxonomy/> (taxo:scientificName, taxo:rank, rdfs:subClassOf parent) — xdb_dataset_ranks, agg_genomes_per_phylum."
+  xrefs:
+    ncbi_protein: "mbgd:protein (= sio:SIO_010078) → https://www.ncbi.nlm.nih.gov/protein/<RefSeq acc.version> on CDS genes; mostly WP_ accessions, but reference genomes (eco, bsu) carry NP_."
+    insdc_refseq_nucleotide: "replicon rdfs:seeAlso → http://www.ncbi.nlm.nih.gov/nuccore/<acc.version> (that node in turn rdfs:seeAlso → identifiers.org/insdc/<acc>)."
+    ncbi_assembly: "mbgd:assembly → https://www.ncbi.nlm.nih.gov/datasets/genome/<GCF_/GCA_>/ on complete genomes."
+    uniprot_taxonomy: "genome up:organism → http://purl.uniprot.org/taxonomy/<id> (taxon only, no protein-level UniProt link)."
+  bridged_via_togoid:
+    - "uniprot — strip the NCBI protein IRI to its accession and togoid_convertId route refseq_protein→uniprot. WP_000963143 → P0A7G6 (with 30 other entries), but E. coli K-12's own NP_417179 (recA) → only A0A485JBB4: for reference genomes, NP_ accessions map poorly."

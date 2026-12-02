@@ -253,7 +253,7 @@ examples:
       - "A plain ?reaction (bp:left|bp:right) ?protein direct search SILENTLY misses EntitySet members: ROCK2 (O75116) has ZERO direct participations — all 31 of its pathways come via branch (3). EntitySet groups are marked bp:comment \"Converted from EntitySet in Reactome\" and are typed by member class (mostly bp:Protein), so detect by that comment, not by rdf:type."
 
   - id: protein_pathway_list
-    intent: WHICH pathways a UniProt protein is in — the row-level form of protein_to_pathways, with each pathway's stable ID
+    intent: WHICH pathways a UniProt protein is in — the pathways that hold its reactions directly, each with its stable ID
     question: "Which human Reactome pathways is ROCK2 (O75116) in, counting complex and functional-group membership?"
     complexity: advanced
     sparql: |
@@ -271,7 +271,7 @@ examples:
         FILTER(?xrefId = ?targetAcc || STRSTARTS(STR(?xrefId), CONCAT(STR(?targetAcc), "-")))
         ?pathway a bp:Pathway ; bp:displayName ?pathwayName ;
                  bp:organism/bp:name "Homo sapiens"^^xsd:string ;
-                 bp:pathwayComponent+ ?reaction ;
+                 bp:pathwayComponent ?reaction ;                            # NO + — the pathway that holds the reaction itself
                  bp:xref [ bp:db "Reactome"^^xsd:string ; bp:id ?stId ] .   # stable R-HSA-… ID, exactly one per pathway
         { ?reaction (bp:left|bp:right) ?protein . }
         UNION { ?reaction (bp:left|bp:right) ?cx . ?cx bp:component+ ?protein . }
@@ -280,13 +280,13 @@ examples:
                 ?ctrl bp:memberPhysicalEntity* ?protein . }
       }
       ORDER BY ?pathwayName
-    verified: {row_count: 31, has_values: ["R-HSA-5627117", "RHO GTPases Activate ROCKs", "R-HSA-194315", "Signaling by Rho GTPases"], date: "2026-12-02", note: "one row per pathway: 31 distinct pathway IRIs = 31 distinct names = protein_to_pathways' ROCK2 count. ?pathway is NOT asserted — it changes every release"}
-    teaches: "Same matching as protein_to_pathways (UniProt + UniProt Isoform; direct + complex + EntitySet + catalysis branches), returning rows instead of a count. Report ?stId, not ?pathway: every human pathway carries exactly one bp:xref bp:db \"Reactome\" R-HSA-… ID (2,889/2,889 on 2026-12-02), which is stable and resolves via stid_bridge; the BioPAX IRI is a per-export counter (gotcha subject_iri_unguessable). For several proteins, list them all in the first VALUES — ?targetAcc keeps the rows apart."
+    verified: {row_count: 11, has_values: ["R-HSA-5627117", "RHO GTPases Activate ROCKs", "R-HSA-8980692", "RHOA GTPase cycle"], date: "2026-12-03", note: "one row per pathway (11 distinct IRIs = 11 distinct names). protein_to_pathways counts 31 for ROCK2 because its + also counts every ancestor. ?pathway is NOT asserted — it changes every release"}
+    teaches: "Same protein matching as protein_to_pathways (UniProt + UniProt Isoform; direct + complex + EntitySet + catalysis branches), returning rows instead of a count, and only the pathways whose own bp:pathwayComponent is a reaction the protein takes part in — the answer to \"which pathways is X in?\". Report ?stId, not ?pathway: every human pathway carries exactly one bp:xref bp:db \"Reactome\" R-HSA-… ID (2,889/2,889 on 2026-12-02), which is stable and resolves via stid_bridge; the BioPAX IRI is a per-export counter (gotcha subject_iri_unguessable). For several proteins, list them all in the first VALUES — ?targetAcc keeps the rows apart."
     traps_avoided:
-      - say: "bp:pathwayComponent+ returns every ANCESTOR of the pathway that holds the reaction, up to top-level ones like \"Signaling Pathways\" and \"Disease\": 31 rows for ROCK2, of which only 11 pathways contain a ROCK2 reaction directly. For the most specific pathways only, drop the + (bp:pathwayComponent ?reaction)."
+      - say: "Writing bp:pathwayComponent+ (as protein_to_pathways does) adds every ANCESTOR of those pathways, up to top-level ones like \"Signaling Pathways\" and \"Disease\": 31 rows for ROCK2 instead of 11. Use + only when the hierarchy above is what you want."
         check:
           kind: count
-          date: "2026-12-02"
+          date: "2026-12-03"
           query: |
             PREFIX bp: <http://www.biopax.org/release/biopax-level3.owl#>
             PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
@@ -295,13 +295,13 @@ examples:
               { ?protein a bp:Protein ; bp:entityReference/bp:xref ?protXref . } UNION { ?protein a bp:Protein ; bp:xref ?protXref . }
               ?protXref a bp:UnificationXref ; bp:db ?xrefDb ; bp:id ?xrefId .
               FILTER(?xrefId = "O75116"^^xsd:string || STRSTARTS(STR(?xrefId), "O75116-"))
-              ?pathway a bp:Pathway ; bp:organism/bp:name "Homo sapiens"^^xsd:string ; bp:pathwayComponent ?reaction .
+              ?pathway a bp:Pathway ; bp:organism/bp:name "Homo sapiens"^^xsd:string ; bp:pathwayComponent+ ?reaction .
               { ?reaction (bp:left|bp:right) ?protein . }
               UNION { ?reaction (bp:left|bp:right) ?cx . ?cx bp:component+ ?protein . }
               UNION { ?reaction (bp:left|bp:right) ?group . ?group bp:memberPhysicalEntity+ ?protein . }
               UNION { ?catalysis a bp:Catalysis ; bp:controlled ?reaction ; bp:controller ?ctrl . ?ctrl bp:memberPhysicalEntity* ?protein . }
             }
-          expect: {value: 11}
+          expect: {value: 31}
       - "Do not filter the pathway xref on bp:db \"Reactome Database ID Release 98\": every pathway also carries that numeric-ID xref, and its db string names the release, so it stops matching at the next one. Plain \"Reactome\" is the stable R-HSA-… ID."
 
   - id: signed_regulation
