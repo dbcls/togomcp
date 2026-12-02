@@ -36,8 +36,8 @@ graphs:
       (else Virtuoso scans all co-tenant graphs). See gotcha from_clause.
 
 entity_counts:                     # COUNT(DISTINCT), graph-pinned; verified live 2026-07-22
-  total_pathways:   23277
-  human_pathways:   2848           # bp:organism/bp:name "Homo sapiens"^^xsd:string
+  total_pathways:   23640           # re-measured 2026-12-03
+  human_pathways:   2889           # bp:organism/bp:name "Homo sapiens"^^xsd:string — re-measured 2026-12-03
   total_reactions:  93950          # bp:BiochemicalReaction
   total_proteins:   232467         # bp:Protein
   species:          57             # distinct bp:BioSource NAMES (64 distinct BioSource IRIs — several
@@ -110,8 +110,8 @@ examples:
       WHERE {
         ?pathway a bp:Pathway ; bp:organism/bp:name "Homo sapiens"^^xsd:string .
       }
-    verified: {n: 2848, date: "2026-07-22"}
-    teaches: "Organism is the exact-string route: bp:organism/bp:name \"Homo sapiens\"^^xsd:string. Graph-pin + COUNT(DISTINCT) for a clean total; 2,848 of the 23,277 pathways are human."
+    verified: {n: 2889, date: "2026-12-03"}
+    teaches: "Organism is the exact-string route: bp:organism/bp:name \"Homo sapiens\"^^xsd:string. Graph-pin + COUNT(DISTINCT) for a clean total; 2,889 of the 23,640 pathways are human (2026-12-03)."
     traps_avoided:
       - "\"Homo sapiens\" WITHOUT ^^xsd:string returns 0 (gotcha string_typing). bp:name is species-agnostic text — the same pathway name recurs across all 57 species, so filter by organism, not by matching a pathway displayName."
 
@@ -252,6 +252,58 @@ examples:
       - "Filtering bp:db \"UniProt\" only drops isoform-only proteins (e.g. NPC1L1 exists ONLY as \"UniProt Isoform\" Q9UHC9-2); a bare \"UniProt\" match returns 0 for them."
       - "A plain ?reaction (bp:left|bp:right) ?protein direct search SILENTLY misses EntitySet members: ROCK2 (O75116) has ZERO direct participations — all 31 of its pathways come via branch (3). EntitySet groups are marked bp:comment \"Converted from EntitySet in Reactome\" and are typed by member class (mostly bp:Protein), so detect by that comment, not by rdf:type."
 
+  - id: protein_pathway_list
+    intent: WHICH pathways a UniProt protein is in — the row-level form of protein_to_pathways, with each pathway's stable ID
+    question: "Which human Reactome pathways is ROCK2 (O75116) in, counting complex and functional-group membership?"
+    complexity: advanced
+    sparql: |
+      PREFIX bp: <http://www.biopax.org/release/biopax-level3.owl#>
+      PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+      SELECT DISTINCT ?targetAcc ?stId ?pathway ?pathwayName
+      FROM <http://rdf.ebi.ac.uk/dataset/reactome>
+      WHERE {
+        VALUES ?targetAcc { "O75116"^^xsd:string }
+        VALUES ?xrefDb   { "UniProt"^^xsd:string "UniProt Isoform"^^xsd:string }
+        { ?protein a bp:Protein ; bp:entityReference/bp:xref ?protXref . }
+        UNION
+        { ?protein a bp:Protein ; bp:xref ?protXref . }
+        ?protXref a bp:UnificationXref ; bp:db ?xrefDb ; bp:id ?xrefId .
+        FILTER(?xrefId = ?targetAcc || STRSTARTS(STR(?xrefId), CONCAT(STR(?targetAcc), "-")))
+        ?pathway a bp:Pathway ; bp:displayName ?pathwayName ;
+                 bp:organism/bp:name "Homo sapiens"^^xsd:string ;
+                 bp:pathwayComponent+ ?reaction ;
+                 bp:xref [ bp:db "Reactome"^^xsd:string ; bp:id ?stId ] .   # stable R-HSA-… ID, exactly one per pathway
+        { ?reaction (bp:left|bp:right) ?protein . }
+        UNION { ?reaction (bp:left|bp:right) ?cx . ?cx bp:component+ ?protein . }
+        UNION { ?reaction (bp:left|bp:right) ?group . ?group bp:memberPhysicalEntity+ ?protein . }
+        UNION { ?catalysis a bp:Catalysis ; bp:controlled ?reaction ; bp:controller ?ctrl .
+                ?ctrl bp:memberPhysicalEntity* ?protein . }
+      }
+      ORDER BY ?pathwayName
+    verified: {row_count: 31, has_values: ["R-HSA-5627117", "RHO GTPases Activate ROCKs", "R-HSA-194315", "Signaling by Rho GTPases"], date: "2026-12-02", note: "one row per pathway: 31 distinct pathway IRIs = 31 distinct names = protein_to_pathways' ROCK2 count. ?pathway is NOT asserted — it changes every release"}
+    teaches: "Same matching as protein_to_pathways (UniProt + UniProt Isoform; direct + complex + EntitySet + catalysis branches), returning rows instead of a count. Report ?stId, not ?pathway: every human pathway carries exactly one bp:xref bp:db \"Reactome\" R-HSA-… ID (2,889/2,889 on 2026-12-02), which is stable and resolves via stid_bridge; the BioPAX IRI is a per-export counter (gotcha subject_iri_unguessable). For several proteins, list them all in the first VALUES — ?targetAcc keeps the rows apart."
+    traps_avoided:
+      - say: "bp:pathwayComponent+ returns every ANCESTOR of the pathway that holds the reaction, up to top-level ones like \"Signaling Pathways\" and \"Disease\": 31 rows for ROCK2, of which only 11 pathways contain a ROCK2 reaction directly. For the most specific pathways only, drop the + (bp:pathwayComponent ?reaction)."
+        check:
+          kind: count
+          date: "2026-12-02"
+          query: |
+            PREFIX bp: <http://www.biopax.org/release/biopax-level3.owl#>
+            PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+            SELECT (COUNT(DISTINCT ?pathway) AS ?n) FROM <http://rdf.ebi.ac.uk/dataset/reactome> WHERE {
+              VALUES ?xrefDb { "UniProt"^^xsd:string "UniProt Isoform"^^xsd:string }
+              { ?protein a bp:Protein ; bp:entityReference/bp:xref ?protXref . } UNION { ?protein a bp:Protein ; bp:xref ?protXref . }
+              ?protXref a bp:UnificationXref ; bp:db ?xrefDb ; bp:id ?xrefId .
+              FILTER(?xrefId = "O75116"^^xsd:string || STRSTARTS(STR(?xrefId), "O75116-"))
+              ?pathway a bp:Pathway ; bp:organism/bp:name "Homo sapiens"^^xsd:string ; bp:pathwayComponent ?reaction .
+              { ?reaction (bp:left|bp:right) ?protein . }
+              UNION { ?reaction (bp:left|bp:right) ?cx . ?cx bp:component+ ?protein . }
+              UNION { ?reaction (bp:left|bp:right) ?group . ?group bp:memberPhysicalEntity+ ?protein . }
+              UNION { ?catalysis a bp:Catalysis ; bp:controlled ?reaction ; bp:controller ?ctrl . ?ctrl bp:memberPhysicalEntity* ?protein . }
+            }
+          expect: {value: 11}
+      - "Do not filter the pathway xref on bp:db \"Reactome Database ID Release 98\": every pathway also carries that numeric-ID xref, and its db string names the release, so it stops matching at the next one. Plain \"Reactome\" is the stable R-HSA-… ID."
+
   - id: signed_regulation
     intent: does entity X ACTIVATE or INHIBIT a reaction — the signed-regulation route
     question: "Which reactions does MDM2 control in Reactome, and is each control activating or inhibiting?"
@@ -326,7 +378,7 @@ examples:
       FROM <http://rdf.ebi.ac.uk/dataset/reactome>
       WHERE { ?pw a bp:Pathway ; bp:organism/bp:name ?organism . }
       GROUP BY ?organism ORDER BY DESC(?pathways)
-    verified: {row_count: 15, has_values: ["Homo sapiens", "Xenopus tropicalis"], date: "2026-07-31", note: "Homo sapiens 2848, Mus 1822, Gallus 1814, Rattus 1809, Bos 1797, Sus 1780, Canis 1759, Danio 1671, Xenopus tropicalis 1597, Drosophila 1572, C. elegans 1393, Dictyostelium 1070, S. pombe 857, S. cerevisiae 839, Plasmodium falciparum 649. All 15 are eukaryotes.\n"}
+    verified: {row_count: 15, has_values: ["Homo sapiens", "Xenopus tropicalis"], date: "2026-12-03", note: "Homo sapiens 2889, Mus 1849, Gallus 1845, Rattus 1836, Bos 1825, Sus 1808, Canis 1787, Danio 1698, Xenopus tropicalis 1623, Drosophila 1593, C. elegans 1413, Dictyostelium 1088, S. pombe 874, S. cerevisiae 852, Plasmodium falciparum 660. All 15 are eukaryotes.\n"}
     teaches: >
       RUN THIS BEFORE SCOPING ANY ORGANISM QUESTION TO REACTOME. Only 15 organisms own a pathway,
       and every one is a eukaryote — non-human ones are orthology-inferred projections of the human

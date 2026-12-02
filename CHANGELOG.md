@@ -13,6 +13,31 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+## [2.35.3] - 2026-12-03
+
+PATCH: no tool, parameter or return shape changed. One new Reactome MIE example, re-measured Reactome
+counts, and an intro-page figure.
+
+### Added
+
+- **Reactome example `protein_pathway_list`: which pathways is protein X in, as rows.** The existing
+  `protein_to_pathways` answered with a count; agents asking "which pathways" had to rebuild its
+  isoform-, complex- and EntitySet-aware matching to get the list. The new example returns
+  `?targetAcc ?stId ?pathway ?pathwayName` (ROCK2: 31 rows) and leads with the pathway's stable
+  `R-HSA-…` ID, because the BioPAX pathway IRI changes every release and is useless once saved. It
+  records two traps: `bp:pathwayComponent+` also returns every ancestor pathway, up to "Signaling
+  Pathways" and "Disease" (only 11 of ROCK2's 31 hold a ROCK2 reaction directly; drop the `+` for those),
+  and the second pathway xref's `bp:db` string names the release ("Reactome Database ID Release 98"),
+  so a filter on it breaks at the next one.
+
+### Fixed
+
+- **Reactome pathway counts re-measured after the upstream release:** human 2,848 → 2,889, total 23,277
+  → 23,640, and the per-organism list. The drift was under the checker's 2% tolerance, so CI never
+  flagged it.
+- **Intro page:** the summary card said "20+ integrated databases"; TogoMCP now serves 57, so it says
+  "50+".
+
 ## [2.35.2] - 2026-12-02
 
 PATCH: no tool, parameter or return shape changed. MIE data only: figures that RIKEN BRC's growing
@@ -4193,7 +4218,8 @@ their own file. No tool-surface change; the served MIE/guide content is correcte
 _MIE database onboarding and revisions land continuously and are summarised per
 release above; see git history for the full detail._
 
-[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.35.2...HEAD
+[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.35.3...HEAD
+[2.35.3]: https://github.com/dbcls/togomcp/compare/v2.35.2...v2.35.3
 [2.35.2]: https://github.com/dbcls/togomcp/compare/v2.35.1...v2.35.2
 [2.35.1]: https://github.com/dbcls/togomcp/compare/v2.35.0...v2.35.1
 [2.35.0]: https://github.com/dbcls/togomcp/compare/v2.34.2...v2.35.0
