@@ -13,6 +13,21 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+<!-- whatsnew: 2026-12-02 | New database: <code>mbgd</code> — MBGD ortholog clusters over 36,188 microbial genomes, from a default table spanning all genomes down to 1,081 taxon-specific tables, on NIBB's own SPARQL endpoint. -->
+
+### Added
+
+- **`mbgd` database** (MBGD 2024-01, NIBB): a new MIE (`togo_mcp/data/mie/mbgd.yaml`) and an
+  `endpoints.csv` row for its own endpoint, `https://mbgd.nibb.ac.jp/sparql` (endpoint name `mbgd`).
+  The MIE's examples cover what an agent cannot guess from the schema. Ortholog clusters are a
+  hierarchy: a cluster's `orth:hasHomologousMember` mixes genes, domains and taxon-tree nodes, so the
+  gene set comes from walking `orth:hasHomologous*` (counting members undercounts recA's 35,738 genes
+  as 4,468). Every per-taxon table reuses the default table's classes, so an unpinned cluster count is
+  ×9.17. The four function-category codes are `^^xsd:string`-typed while labels are plain. Genus/taxon
+  enumeration goes through the `mbgd:inTaxon` closure joined to the co-hosted DDBJ taxonomy graph, and
+  gene neighbourhoods use `mbgd:geneOrder` kept within one replicon. MINOR: a new database, no tool or
+  parameter change.
+
 ## [2.35.2] - 2026-12-02
 
 PATCH: no tool, parameter or return shape changed. MIE data only: figures that RIKEN BRC's growing

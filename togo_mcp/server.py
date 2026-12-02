@@ -301,7 +301,7 @@ SPARQL_ENDPOINT_KEYS = list(SPARQL_ENDPOINT.keys())
 
 # Where a query actually goes, for tool descriptions. Most databases live on RDF
 # Portal, but not all: GlyCosmos, TogoVar, WikiPathways, IDSM, LIPID MAPS,
-# SwissLipids, MarpolBase and RIKEN BRC run their own endpoints. A description that
+# SwissLipids, MarpolBase, RIKEN BRC and MBGD run their own endpoints. A description that
 # said "queries RDF Portal" would misstate the data flow for those, so this is built
 # from the registry — a new external endpoint is named the moment its CSV row lands.
 # The URLs stay in the description on purpose: it is the data-flow disclosure the
