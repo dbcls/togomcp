@@ -13,6 +13,28 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+## [2.35.2] - 2026-12-02
+
+PATCH: no tool, parameter or return shape changed. MIE data only: figures that RIKEN BRC's growing
+catalogues had moved past, from the 2026-11-30 weekly drift sweep (#318).
+
+### Fixed
+
+- **`rikenbrc_jcm`, `rikenbrc_dnabank`, `rikenbrc_mouse` counts re-measured** against the live endpoint.
+  The weekly sweep flagged one example (`strains_newer_than_brso`, 81 → 84); the `entity_counts` blocks,
+  which the sweep does not check, had also fallen behind three weeks of loading: JCM 21,660 → 21,698
+  strains, DNA Bank 169,495 → 169,518 clones, mouse 6,864 → 6,918 strains, with their sub-counts. An agent
+  quoting "how many strains does RIKEN BRC hold" now gets today's figure. Prose figures now carry the date
+  they were measured, and `jcm`'s pointer to `rikenbrc_jcm` uses the new total. `rikenbrc_cell` and
+  `rikenbrc_plant` were measured unchanged.
+
+### Known issues
+
+- **`riken_pmm` is unreachable**: its endpoint host `metabobank.riken.jp` stopped resolving in DNS
+  (NXDOMAIN, first seen 2026-11-30), so every `riken_pmm` query fails. Not fixed in this release; awaiting
+  RIKEN.
+- **`bh26microbes`** (experimental) has returned HTTP 502 since 2026-11-09.
+
 ## [2.35.1] - 2026-11-30
 
 <!-- whatsnew: 2026-11-30 | The intro pages' three Usage Examples now have a <em>Try this prompt</em> button that sends the example straight to the trial chat. -->
@@ -4171,7 +4193,8 @@ their own file. No tool-surface change; the served MIE/guide content is correcte
 _MIE database onboarding and revisions land continuously and are summarised per
 release above; see git history for the full detail._
 
-[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.35.1...HEAD
+[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.35.2...HEAD
+[2.35.2]: https://github.com/dbcls/togomcp/compare/v2.35.1...v2.35.2
 [2.35.1]: https://github.com/dbcls/togomcp/compare/v2.35.0...v2.35.1
 [2.35.0]: https://github.com/dbcls/togomcp/compare/v2.34.2...v2.35.0
 [2.34.2]: https://github.com/dbcls/togomcp/compare/v2.34.1...v2.34.2
