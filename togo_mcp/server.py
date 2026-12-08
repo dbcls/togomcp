@@ -763,13 +763,17 @@ mcp = FastMCP(
 #
 # `openWorldHint` is True because every tool reaches an external endpoint (RDF
 # Portal SPARQL, NCBI, TogoID, …) rather than a closed local dataset.
-# `destructiveHint`/`idempotentHint` are deliberately unset: the MCP spec defines
-# both as meaningful only when readOnlyHint is false.
+# OpenAI plugin review requires an explicit destructiveHint, including for
+# read-only tools. idempotentHint remains optional.
 #
 # Apply this to EVERY new tool, via `**read_only_tool("<title>")` below — a tool
 # without it silently reverts to being treated as a writer.
 # `tests/test_tool_descriptions.py` enforces it.
-READ_ONLY_TOOL = {"readOnlyHint": True, "openWorldHint": True}
+READ_ONLY_TOOL = {
+    "readOnlyHint": True,
+    "openWorldHint": True,
+    "destructiveHint": False,
+}
 
 
 def read_only_tool(title: str) -> dict:
