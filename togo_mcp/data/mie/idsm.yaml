@@ -134,25 +134,29 @@ global_gotchas:
   - id: broad_scaffold_cost
     say: >
       A substructure search costs what its SCAFFOLD matches, and neither LIMIT nor sachem:topn
-      makes a broad one cheap. Benzene ("c1ccccc1") matches 93,904,765 compounds across the
-      nine datasets: counting them took 88s (twice), `LIMIT 20` still took 46s (twice), and
-      `sachem:topn 2` took 87-89s — slower than the LIMIT form, not faster. run_sparql gives up
-      at 90s, so these sit right on the edge and may time out when the service is busy. A
-      selective scaffold is fast: benzanilide (1,633,328 hits) counts in about 2s. (Timings
-      measured 2026-09-15 on the public service and will vary with its load; read them as
-      orders of magnitude.) FIX = make the query more specific before you add a cap — a larger
-      or more distinctive scaffold, exactSearch, or similaritySearch with a sachem:cutoff. A
-      timeout on a structure search means the scaffold is too broad, not that the endpoint is
-      down; do not retry it unchanged.
+      makes a broad one cheap. Benzene ("c1ccccc1") matches 95,586,185 compounds across the
+      nine datasets: counting them took 94s on 2026-12-08 (88s in 2026-09), `LIMIT 20` took 46s,
+      and `sachem:topn 2` took 87-89s — slower than the LIMIT form, not faster. run_sparql gives
+      up at 90s, so these sit on or past the edge and may time out when the service is busy. A
+      selective scaffold is fast: benzanilide (1,657,205 hits) counts in about 2s. (Timings are
+      from the public service and vary with its load; read them as orders of magnitude.) FIX =
+      make the query more specific before you add a cap — a larger or more distinctive
+      scaffold, exactSearch, or similaritySearch with a sachem:cutoff. A timeout on a structure
+      search means the scaffold is too broad, not that the endpoint is down; do not retry it
+      unchanged. COUNT FORM: since 2026-12 a bare COUNT(*) or COUNT(?c) over a plain
+      sachem:substructureSearch fails at once with "PSQLException: function
+      idsm.substructure_scan_all(...) does not exist" (an IDSM server bug, for any scaffold).
+      Count with COUNT(DISTINCT ?c) — the same number, since the index returns each compound
+      once — or with the scoredSubstructureSearch form.
     check:
       kind: count
-      date: "2026-09-15"
+      date: "2026-12-08"
       query: |
         PREFIX sachem: <http://bioinfo.uochb.cas.cz/rdf/v1.0/sachem#>
-        SELECT (COUNT(*) AS ?n) WHERE {
+        SELECT (COUNT(DISTINCT ?c) AS ?n) WHERE {
           ?c sachem:substructureSearch [ sachem:query "c1ccccc1" ] .
         }
-      expect: {value: 93904765, tolerance: 0.02}
+      expect: {value: 95586185, tolerance: 0.02}
 
   - id: literals_match_by_value_not_term
     say: >

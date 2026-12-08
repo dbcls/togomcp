@@ -13,6 +13,38 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+## [2.36.1] - 2026-12-08
+
+PATCH: no tool, parameter or return shape changed. Three MIE files are re-measured after the weekly drift
+sweep (#324), and the container base image moves to a new digest.
+
+### Fixed
+
+- `idsm`: a bare `COUNT(*)` or `COUNT(?c)` over a plain `sachem:substructureSearch` now fails on the IDSM
+  side with `function idsm.substructure_scan_all(...) does not exist`, for any scaffold. That is a server
+  bug, not drift, but an agent writing the obvious count hits it immediately. The `broad_scaffold_cost`
+  gotcha now says to count with `COUNT(DISTINCT ?c)` (the same number, since the index returns each
+  compound once) or the `scoredSubstructureSearch` form, and its check uses that form. Benzene was
+  re-measured at 95,586,185 hits; counting it now takes about 94 s, past run_sparql's 90 s limit.
+- `glycosmos`: a GlyCosmos reload moved four examples. The reload renumbered glycosylation-site IRIs and
+  gave old numbers to other proteins, so the site example no longer asserts a `gly…` IRI, and the file now
+  says to key a site by UniProt accession and position. Site totals went from 331,086 to 383,995, and
+  position coverage fell from 99.9% to 96.9%, so the advice that OPTIONAL is rarely needed was dropped for
+  counts. Data growth elsewhere: INSR GO terms 87 → 83, GO:0006493 with descendants 160 → 143 human
+  glycogenes (the descendant set is unchanged and the local go.owl still agrees with `go`), and
+  cerebral-cortex High in HPA 1,683 → 2,404.
+- `rikenbrc_jcm`: the count of strains not yet in the BRSO copy drifted for the third release running
+  (84 → 94) because RIKEN is still loading strains. The example now lists those strains and asserts at
+  least 20, so the check fails only if the gap actually closes; the current count is kept as a dated note.
+
+### Changed
+
+- Docker base image `astral/uv:python3.12-trixie-slim` updated to digest `0a3b18a` (#323).
+
+Endpoint outages in the same report are not drift and are unchanged: `riken_pmm`'s host
+`metabobank.riken.jp` does not resolve (the maintainer has been contacted), `bh26microbes` still returns
+502, and the togovar timeouts and a lipidmaps 500 were one-off.
+
 ## [2.36.0] - 2026-12-03
 
 MINOR: one new database (`mbgd`); no tool, parameter or return shape changed. Also a correction to the
@@ -4251,7 +4283,8 @@ their own file. No tool-surface change; the served MIE/guide content is correcte
 _MIE database onboarding and revisions land continuously and are summarised per
 release above; see git history for the full detail._
 
-[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.36.0...HEAD
+[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.36.1...HEAD
+[2.36.1]: https://github.com/dbcls/togomcp/compare/v2.36.0...v2.36.1
 [2.36.0]: https://github.com/dbcls/togomcp/compare/v2.35.3...v2.36.0
 [2.35.3]: https://github.com/dbcls/togomcp/compare/v2.35.2...v2.35.3
 [2.35.2]: https://github.com/dbcls/togomcp/compare/v2.35.1...v2.35.2
