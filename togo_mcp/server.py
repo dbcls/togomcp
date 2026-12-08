@@ -1385,6 +1385,18 @@ async def health_check(request: Request) -> PlainTextResponse:
     return PlainTextResponse("OK")
 
 
+# Domain-ownership challenge for the OpenAI Apps directory submission (2026-12).
+# The token is public by design (anyone can GET it), so it is hard-coded rather
+# than an env var: an env var would also have to be added to deploy.sh's
+# forwarded list, or it would be silently empty in production.
+OPENAI_APPS_CHALLENGE = "eULrmkYE_eOAGRiaCqOgkiTXYin1EcdBXBYovVVdpww"
+
+
+@mcp.custom_route("/.well-known/openai-apps-challenge", methods=["GET"])
+async def openai_apps_challenge(request: Request) -> PlainTextResponse:
+    return PlainTextResponse(OPENAI_APPS_CHALLENGE)
+
+
 # The landing pages carry an anonymous trial chat that depends on an external hub
 # (see data/docs/widget-deployment.md). TOGOMCP_TRIAL_CHAT=0 takes it off both pages
 # without a rebuild: everything between the TRIAL-CHAT sentinels is dropped, which is
