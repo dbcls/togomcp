@@ -59,11 +59,11 @@ graphs:
       Rhea, pathway_reactome, plus specialist glyco graphs (gpdb, carbogrove, lfdb, sugarbind, ggdb,
       psicquic, matrixdb…). Join targets — probe before use; pin the GRAPH matching your intent.
 
-entity_counts:                     # COUNT(DISTINCT), graph-pinned. Dates are per-line: re-verified figures carry 2026-08-07.
+entity_counts:                     # COUNT(DISTINCT), graph-pinned. Dates are per-line: each figure carries the date it was last re-verified.
   glycans:                117864   # 2026-08-07 · pinned FROM <http://rdf.glytoucan.org/core> — the authoritative registry
   glycans_unpinned_rows:  400948   # 2026-08-07 · unscoped `?s a glycan:Saccharide` = 400,948 rows for only 263,402 distinct IRIs (x1.52 — INFLATED, never report)
-  glycosylation_sites:    331086   # 2026-08-07 · gc:Glycosylation_Site pinned FROM <…/glycoprotein>
-  sites_with_position:    330794   # 2026-08-07 · 99.9% of sites carry faldo:location/faldo:position — a residue position is effectively always present
+  glycosylation_sites:    383995   # 2026-12-08 · gc:Glycosylation_Site pinned FROM <…/glycoprotein>
+  sites_with_position:    372037   # 2026-12-08 · 96.9% of sites carry faldo:location/faldo:position (was 99.9% before the 2026-12 reload)
   glycoproteins_human:    16604    # 2026-07-22 · taxonomy/9606, pinned FROM <…/glycoprotein>
   glycogenes_all:         423164   # 2026-07-22 · across all species (has_taxon-keyed); GO annotation covers 97.8%
   cazy_families:          821      # 2026-07-22 · 430 GH · 135 GT · 107 PL · 102 CBM · 27 AA · 20 CE
@@ -190,8 +190,8 @@ examples:
       }
       ORDER BY ?pos
       LIMIT 10
-    verified: {min_rows: 10, has_values: ["gly00323976"], date: "2026-08-07", total_sites: 116, position_range: "146-5851", first_row: "feature/gly00323976 -> position 146"}
-    teaches: "Residue-level glycosylation position is a 3-hop FALDO chain: glycoprotein gc:glycosylated_at -> a gc:Glycosylation_Site -> faldo:location -> a faldo:ExactPosition node -> faldo:position (1-based xsd:integer; 330,794 of 331,086 sites carry one, so OPTIONAL is rarely needed). Site IRI = <http://glycosmos.org/feature/gly[NNNNNNNN]>, and its location node IRI is just that site IRI + '/location'. Glycoprotein IRI = <http://glycosmos.org/glycoprotein/[UniProtAC]>."
+    verified: {min_rows: 10, has_values: ["146"], date: "2026-12-08", total_sites: 125, position_range: "110-5851", first_row: "feature/gly00000359 -> position 110"}
+    teaches: "Residue-level glycosylation position is a 3-hop FALDO chain: glycoprotein gc:glycosylated_at -> a gc:Glycosylation_Site -> faldo:location -> a faldo:ExactPosition node -> faldo:position (1-based xsd:integer; 372,037 of 383,995 sites carry one (96.9%) — wrap it in OPTIONAL when COUNTING sites, or the ~3% without a position drop out). Site IRI = <http://glycosmos.org/feature/gly[NNNNNNNN]>, and its location node IRI is just that site IRI + '/location'. Site IRIs are NOT stable across GlyCosmos reloads: the 2026-12 reload renumbered them and reassigned old numbers to other proteins, so key a site by (UniProt AC, position), never by its gly-number. Glycoprotein IRI = <http://glycosmos.org/glycoprotein/[UniProtAC]>."
     traps_avoided:
       - "The faldo: PREFIX MUST end in '#': <http://biohackathon.org/resource/faldo#>, NOT <http://biohackathon.org/resource/faldo>. A PREFIX is concatenated with the local name as a plain string, so the '#'-less form resolves faldo:location to `…/faldolocation` — a URI that exists nowhere. The query PARSES, EXECUTES and returns ZERO ROWS with no error or warning (verified 2026-08-07: 116 rows with the '#', 0 without). This is shared FALDO vocabulary, not a GlyCosmos convention — uniprot, ensembl, ddbj, hco and mogplus all require the identical '#' form, so getting it right on one RDF Portal DB means using the SAME string here."
       - "Do NOT probe sio:SIO_000255 on the Glycoprotein looking for positions — on a Glycoprotein subject that scaffold carries GO terms + PubMed references, never site locations (gotcha sio_scaffold_reuse)."
@@ -217,7 +217,7 @@ examples:
       }
       ORDER BY ?pos
       LIMIT 10
-    verified: {min_rows: 10, has_values: ["G49108TO"], date: "2026-08-07", distinct_position_glycan_pairs: 119, distinct_glycans: 4, first_row: "position 146 -> G49108TO"}
+    verified: {min_rows: 10, has_values: ["G49108TO"], date: "2026-08-07", distinct_position_glycan_pairs: 128, distinct_glycans: 4, first_row: "position 110 -> G49108TO", figures_date: "2026-12-08"}
     teaches: "The glycan attached at a site hangs off the site's UNTYPED sio:SIO_000255 evidence bnode (which also carries dct:references = PubMed IRIs and dct:source = the source-DB record), then gc:has_saccharide -> a glycan IRI whose GlyTouCan accession comes from glytoucan:has_primary_id in the glytoucan/core graph. This is the site-level counterpart of the position chain in glycosylation_site_position."
     traps_avoided:
       - "gc:has_saccharide is NEVER asserted directly on a gc:Glycosylation_Site — verified 2026-08-07: `?site a gc:Glycosylation_Site ; gc:has_saccharide ?g` returns 0 rows across the whole graph. Skipping the sio:SIO_000255 hop yields silent emptiness, not an error."
@@ -265,7 +265,7 @@ examples:
         }
         GRAPH <http://purl.obolibrary.org/obo/go.owl> { ?goTerm rdfs:label ?goLabel . }
       }
-    verified: {row_count: 87, date: "2026-08-07"}
+    verified: {row_count: 83, date: "2026-12-08"}
     teaches: "Gene->GO is sio:SIO_000255/up:classifiedWith in the glycogenes graph (the untyped attribute bnode carries up:classifiedWith = an obo:GO_ IRI); the GO name lives in the go.owl graph. 97.8% of glycogenes carry >=1 GO annotation."
     traps_avoided:
       - "The SAME sio:SIO_000255 scaffold points to a gene (sio:SIO_000001) on a Disease subject and to an attached glycan (gc:has_saccharide) on a Glycosylation_Site — the subject class + inner predicate disambiguate, not the graph (gotcha sio_scaffold_reuse)."
@@ -438,10 +438,10 @@ examples:
                 glycan:has_taxon <http://identifiers.org/taxonomy/9606> .
         }
       }
-    verified: {n: 160, date: "2026-08-07", go_db_terms: 16, local_goowl_agrees_today: 160}
+    verified: {n: 143, date: "2026-12-08", go_db_terms: 16, local_goowl_agrees_today: 143}
     teaches: "A '<GO term> OR ITS DESCENDANTS' enumeration is a TWO-database recipe: (1) expand the term with rdfs:subClassOf* on the authoritative `go` RDF database to get the descendant IRIs, (2) VALUES those IRIs into the glycogenes reverse-GO join (enum_go_glycogenes). The single-term route (enum_go_glycogenes) answers only the exact term and undercounts any '…or descendants' question."
     traps_avoided:
-      - "The endpoint's embedded GRAPH <http://purl.obolibrary.org/obo/go.owl> is a SNAPSHOT of GO, not GO itself, and its subClassOf* closure has diverged before: in 2026-07 it yielded 100 genes against the authoritative 121. RE-VERIFIED 2026-08-07 — the snapshot has since been refreshed and now AGREES exactly (16 descendant terms, 160 genes, identical to the native `go` database). Treat the agreement as a fact with a date, not a guarantee: expanding from the native `go` database costs one extra call and cannot drift, so keep it as the default and only trust the local copy after checking it against `go` for the term at hand."
+      - "The endpoint's embedded GRAPH <http://purl.obolibrary.org/obo/go.owl> is a SNAPSHOT of GO, not GO itself, and its subClassOf* closure has diverged before: in 2026-07 it yielded 100 genes against the authoritative 121. RE-VERIFIED 2026-12-08 — the snapshot has since been refreshed and AGREES exactly (16 descendant terms, 143 genes, identical to the native `go` database). Treat the agreement as a fact with a date, not a guarantee: expanding from the native `go` database costs one extra call and cannot drift, so keep it as the default and only trust the local copy after checking it against `go` for the term at hand."
 
   - id: enum_hpa_tissue
     intent: enumerate ALL human glycogenes with High expression in a tissue (the reverse-HPA set route — Tier A, buried in v2)
@@ -461,7 +461,7 @@ examples:
           ?gene rdfs:label ?sym ; glycan:has_taxon <http://identifiers.org/taxonomy/9606> .
         }
       }
-    verified: {n: 1683, date: "2026-08-07"}
+    verified: {n: 2404, date: "2026-12-08"}
     teaches: "REVERSE-HPA ENUMERATION — to find EVERY glycogene expressed at a level in a tissue, filter the HPA expression bnodes by glycodm:tissue + glycodm:level FIRST, collect the symbols, then join back to glycogenes by symbol. This is the set-level 'all genes High in tissue X' route (the forward hpa_tissue example runs gene->tissues; this runs tissue->genes)."
     traps_avoided:
       - "tissue/level are xsd:string literals matched exactly ('High'/'Medium'/'Low'/'Not detected', case-sensitive; tissue names as HPA spells them). The symbol join can map one symbol to multiple glycogene IRIs — COUNT(DISTINCT ?gene), and taxon-filter to stay in the human set."

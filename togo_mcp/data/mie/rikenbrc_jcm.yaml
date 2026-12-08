@@ -24,7 +24,7 @@ graphs:
     xsearch_jcm_brso: >
       DUPLICATE + INFLATION. The BRSO re-modelling of the same strains (same IRIs, 21,612 typed
       brso:BiologicalResource) re-declares the MCCV predicates: unpinned rows ×2.00 (gotcha graph_pin). This
-      local copy is far more current than the `jcm` graph on RDF Portal (19,452), but still dozens of strains behind (84 on 2026-12-02, and climbing while RIKEN loads new strains)
+      local copy is far more current than the `jcm` graph on RDF Portal (19,452), but still dozens of strains behind (94 on 2026-12-08, and climbing while RIKEN loads new strains)
       (example strains_newer_than_brso).
     xsearch_dnabank: >
       JOIN (example xdb_dnabank_genomic_dna). rikenbrc_dnabank's 'Genomic DNA, microbe' clones name their
@@ -159,16 +159,18 @@ examples:
 
   - id: strains_newer_than_brso
     intent: what the newest data adds — strains in this graph that the co-hosted BRSO copy does not have yet
-    question: "How many strains in the current JCM catalogue are not yet in the BRSO-converted copy?"
+    question: "Which strains in the current JCM catalogue are not yet in the BRSO-converted copy?"
     complexity: intermediate
     sparql: |
       PREFIX mccv: <http://purl.jp/bio/10/mccv#>
-      SELECT (COUNT(DISTINCT ?s) AS ?n) WHERE {
+      SELECT DISTINCT ?s ?label WHERE {      # for the size of the gap: SELECT (COUNT(DISTINCT ?s) AS ?n)
         GRAPH <http://metadb.riken.jp/db/xsearch_jcm> { ?s mccv:MCCV_000010 ?label }
         FILTER NOT EXISTS { GRAPH <http://metadb.riken.jp/db/xsearch_jcm_brso> { ?s a <http://purl.jp/bio/10/brso/BiologicalResource> } }
       }
-    verified: {n: 84, date: "2026-12-02", note: "50 on 2026-11-11, 59 → 75 within minutes on 2026-11-17, 81 on 2026-11-24, 84 on 2026-12-02 — the live catalogue is being loaded, so this figure is a moving target"}
-    teaches: "Same IRIs in both graphs make an anti-join trivial. The local BRSO copy (21,612) is dozens of strains behind (84 on 2026-12-02); the `jcm` graph on RDF Portal (19,452) is ~2,200 behind — that gap can only be measured in two steps across endpoints."
+      ORDER BY ?s
+      LIMIT 20
+    verified: {min_rows: 20, date: "2026-12-08", first_row: "JCM_14766 'JCM 14766'", gap_count: 94, note: "the COUNT form gave 50 on 2026-11-11, 81 on 2026-11-24, 84 on 2026-12-02, 94 on 2026-12-08 — RIKEN is still loading strains, so the gap is asserted as 'at least 20', not as a figure"}
+    teaches: "Same IRIs in both graphs make an anti-join trivial. The local BRSO copy (21,612) is dozens of strains behind (94 on 2026-12-08); the `jcm` graph on RDF Portal (19,452) is ~2,200 behind — that gap can only be measured in two steps across endpoints."
 
   - id: xdb_dnabank_genomic_dna
     intent: same-endpoint cross-catalogue join where the link is TEXT — build the strain IRI from the JCM number
