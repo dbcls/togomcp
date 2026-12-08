@@ -13,6 +13,17 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+## [2.36.2] - 2026-12-08
+
+PATCH: no tool, parameter or return shape changed. The HTTP server answers one new non-MCP path.
+
+### Added
+
+- `GET /.well-known/openai-apps-challenge` returns the domain-verification token (`text/plain`) that the
+  OpenAI Apps directory requires before it will list `togomcp.rdfportal.org`. Without it the submission
+  cannot pass ownership verification. The token is public by design, so it is a constant in `server.py`
+  rather than an env var, which would also have had to be added to `deploy.sh`'s forwarded list.
+
 ## [2.36.1] - 2026-12-08
 
 PATCH: no tool, parameter or return shape changed. Three MIE files are re-measured after the weekly drift
@@ -4284,6 +4295,7 @@ _MIE database onboarding and revisions land continuously and are summarised per
 release above; see git history for the full detail._
 
 [Unreleased]: https://github.com/dbcls/togomcp/compare/v2.36.1...HEAD
+[2.36.2]: https://github.com/dbcls/togomcp/compare/v2.36.1...v2.36.2
 [2.36.1]: https://github.com/dbcls/togomcp/compare/v2.36.0...v2.36.1
 [2.36.0]: https://github.com/dbcls/togomcp/compare/v2.35.3...v2.36.0
 [2.35.3]: https://github.com/dbcls/togomcp/compare/v2.35.2...v2.35.3

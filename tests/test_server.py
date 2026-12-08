@@ -1199,6 +1199,14 @@ class TestHttpRunConfig:
             r = c.get("/health", headers={"Host": "togomcp.rdfportal.org"})
         assert r.status_code == 200
 
+    def test_openai_apps_challenge_is_plain_token(self) -> None:
+        with self._client() as c:
+            r = c.get("/.well-known/openai-apps-challenge",
+                      headers={"Host": "togomcp.rdfportal.org"})
+        assert r.status_code == 200
+        assert r.headers["content-type"].startswith("text/plain")
+        assert r.text == "eULrmkYE_eOAGRiaCqOgkiTXYin1EcdBXBYovVVdpww"
+
     def test_foreign_host_is_rejected(self) -> None:
         with self._client() as c:
             r = c.get("/health", headers={"Host": "evil.example.com"})
