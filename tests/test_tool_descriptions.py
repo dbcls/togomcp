@@ -254,17 +254,24 @@ class TestReadOnlyAnnotations:
         ]
         assert not missing, f"tools missing openWorldHint=True: {missing}"
 
-    def test_destructive_and_idempotent_hints_stay_unset(self) -> None:
-        """The MCP spec defines both as meaningful only when readOnlyHint is false.
-        Setting them on a read-only tool is noise that implies the opposite."""
+    def test_every_tool_declares_non_destructive(self) -> None:
+        """OpenAI plugin review requires an explicit false for read-only tools."""
         tools = asyncio.run(self._tools())
         wrong = [
             t.name
             for t in tools
-            for hint in ("destructive_hint", "idempotent_hint")
-            if getattr(getattr(t, "annotations", None), hint, None) is not None
+            if getattr(getattr(t, "annotations", None), "destructive_hint", None) is not False
         ]
-        assert not wrong, f"read-only tools must leave destructive/idempotent unset: {wrong}"
+        assert not wrong, f"tools missing destructiveHint=False: {wrong}"
+
+    def test_idempotent_hint_stays_unset(self) -> None:
+        tools = asyncio.run(self._tools())
+        wrong = [
+            t.name
+            for t in tools
+            if getattr(getattr(t, "annotations", None), "idempotent_hint", None) is not None
+        ]
+        assert not wrong, f"tools with an unexpected idempotentHint: {wrong}"
 
     def test_every_tool_has_a_human_title_in_both_places(self) -> None:
         """Connectors Directory review requires a human-readable title on every
