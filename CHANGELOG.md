@@ -13,6 +13,10 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+## [2.36.3] - 2026-12-08
+
+PATCH: no tool, parameter or return shape changed; only tool-annotation metadata.
+
 ### Changed
 
 - Every tool now declares `destructiveHint: false` alongside `readOnlyHint: true`. The MCP spec gives the
@@ -4302,6 +4306,7 @@ _MIE database onboarding and revisions land continuously and are summarised per
 release above; see git history for the full detail._
 
 [Unreleased]: https://github.com/dbcls/togomcp/compare/v2.36.1...HEAD
+[2.36.3]: https://github.com/dbcls/togomcp/compare/v2.36.2...v2.36.3
 [2.36.2]: https://github.com/dbcls/togomcp/compare/v2.36.1...v2.36.2
 [2.36.1]: https://github.com/dbcls/togomcp/compare/v2.36.0...v2.36.1
 [2.36.0]: https://github.com/dbcls/togomcp/compare/v2.35.3...v2.36.0
