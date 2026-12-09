@@ -13,6 +13,11 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+## [2.36.4] - 2026-12-09
+
+PATCH: no tool, parameter or return shape changed. Tool descriptions, three MIEs and one Usage Guide paragraph
+now tell agents the TogoID dataset keys that differ from `database=` names.
+
 ### Fixed
 
 - TogoID dataset keys vs `database=` names. Six RDF Portal databases go by a different name in TogoID:
@@ -4330,6 +4335,7 @@ _MIE database onboarding and revisions land continuously and are summarised per
 release above; see git history for the full detail._
 
 [Unreleased]: https://github.com/dbcls/togomcp/compare/v2.36.1...HEAD
+[2.36.4]: https://github.com/dbcls/togomcp/compare/v2.36.3...v2.36.4
 [2.36.3]: https://github.com/dbcls/togomcp/compare/v2.36.2...v2.36.3
 [2.36.2]: https://github.com/dbcls/togomcp/compare/v2.36.1...v2.36.2
 [2.36.1]: https://github.com/dbcls/togomcp/compare/v2.36.0...v2.36.1
