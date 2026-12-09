@@ -107,6 +107,8 @@ _DATASET_ALIAS_HINTS: dict[str, tuple[str, ...]] = {
     "sra": ("sra_run", "sra_experiment", "sra_sample", "sra_project"),
     "mgi": ("mgi_gene", "mgi_allele", "mgi_genotype"),
     "ensembl": ("ensembl_gene", "ensembl_transcript", "ensembl_protein"),
+    "oma": ("oma_protein", "oma_group"),
+    "mbgd": ("mbgd_gene", "mbgd_organism"),
 }
 
 
@@ -404,9 +406,20 @@ async def getRelation(source: str, target: str) -> str:
     through a grouping dataset (taxonomy, go, a pathway) is flagged: it links
     every member of the group, not equivalent IDs.
 
+    TogoID KEYS ARE NOT THE run_sparql/get_MIE_file `database` NAMES. Six
+    differ, and passing the database name fails: pubchem → `pubchem_compound`
+    (CID) / `pubchem_substance` / `pubchem_pathway`; chembl → `chembl_compound`
+    (molecule) / `chembl_target`; reactome → `reactome_pathway` /
+    `reactome_reaction`; ensembl → `ensembl_gene` / `ensembl_protein` /
+    `ensembl_transcript`; oma → `oma_protein` / `oma_group`; mbgd → `mbgd_gene`
+    / `mbgd_organism`. The others (chebi, uniprot, pdb, mesh, ncbigene, hgnc,
+    go, …) are the same in both.
+
     Args:
-        source: Source database key (e.g., 'uniprot', 'ncbigene', 'chembl_target')
-        target: Target database key (e.g., 'pdb', 'ensembl_gene', 'hgnc')
+        source: Source TogoID dataset key (e.g., 'uniprot', 'ncbigene',
+            'chembl_target', 'pubchem_compound')
+        target: Target TogoID dataset key (e.g., 'pdb', 'ensembl_gene', 'hgnc',
+            'chembl_compound')
 
     Returns:
         JSON string: a bare array of relationship objects with:
@@ -919,18 +932,24 @@ async def convertId(
     both sides (`GO:0005515`), even for bare input; SPARQL needs the IRI form
     (`obo:GO_0005515`).
 
-    IMPORTANT WORKFLOW:
-        1. First call getRelation() to verify the conversion route exists (when
-           no direct pair exists, its error lists multi-hop routes)
-        2. Optionally call countId() to check how many IDs will convert
-        3. Then call convertId() with your IDs
+    getRelation() reports whether a single pair exists (and, when it does not,
+    lists multi-hop routes); countId() reports how many IDs would convert.
 
-    Route keys are validated against TogoID's dataset list BEFORE the request,
-    so a key that does not exist comes back naming itself with suggestions.
-    Guessed names are the most common failure: NCBI/GenBank/ENA/DDBJ **protein**
-    accessions (e.g. AEK21611) are `insdc_cds`, not `ncbi_protein`; NCBI Gene
-    IDs are `ncbigene`; UniProt is `uniprot`. Use identifyId() when you have a
-    bare accession and do not know its dataset.
+    Route keys are checked against TogoID's dataset list before the request is
+    sent, so a key that does not exist comes back naming itself with
+    suggestions. Guessed names are the most common failure: NCBI/GenBank/ENA/DDBJ
+    **protein** accessions (e.g. AEK21611) are `insdc_cds`, not `ncbi_protein`;
+    NCBI Gene IDs are `ncbigene`; UniProt is `uniprot`. identifyId() maps a bare
+    accession to candidate dataset keys.
+
+    TogoID KEYS ARE NOT THE run_sparql/get_MIE_file `database` NAMES. Six
+    differ, and passing the database name fails: pubchem → `pubchem_compound`
+    (CID) / `pubchem_substance` / `pubchem_pathway`; chembl → `chembl_compound`
+    (molecule) / `chembl_target`; reactome → `reactome_pathway` /
+    `reactome_reaction`; ensembl → `ensembl_gene` / `ensembl_protein` /
+    `ensembl_transcript`; oma → `oma_protein` / `oma_group`; mbgd → `mbgd_gene`
+    / `mbgd_organism`. The others (chebi, uniprot, pdb, mesh, ncbigene, hgnc,
+    go, …) are the same in both.
 
     Args:
         ids: Source IDs. Accepts either a list of strings
@@ -947,6 +966,8 @@ async def convertId(
                 - 'chembl_target,uniprot' (Drug Target → Protein)
                 - 'uniprot,chembl_target' (Protein → Drug Target)
                 - 'ncbigene,hgnc' (Gene → HGNC symbol)
+                - 'chebi,pubchem_compound' (ChEBI → PubChem CID)
+                - 'pubchem_compound,chembl_compound' (CID → ChEMBL molecule)
             Multi-hop routes are also supported:
                 - 'ncbigene,uniprot,pdb' (Gene → Protein → Structure)
         limit: Maximum number of results (default 10000)
@@ -1022,9 +1043,20 @@ async def countId(source: str, target: str, ids: str | list[str]) -> dict:
     This is a single-hop, pairwise check: pass `source` and `target` as two
     separate args (unlike convertId, which takes one comma-joined `route`).
 
+    TogoID KEYS ARE NOT THE run_sparql/get_MIE_file `database` NAMES. Six
+    differ, and passing the database name fails: pubchem → `pubchem_compound`
+    (CID) / `pubchem_substance` / `pubchem_pathway`; chembl → `chembl_compound`
+    (molecule) / `chembl_target`; reactome → `reactome_pathway` /
+    `reactome_reaction`; ensembl → `ensembl_gene` / `ensembl_protein` /
+    `ensembl_transcript`; oma → `oma_protein` / `oma_group`; mbgd → `mbgd_gene`
+    / `mbgd_organism`. The others (chebi, uniprot, pdb, mesh, ncbigene, hgnc,
+    go, …) are the same in both.
+
     Args:
-        source: Source database key (e.g., 'ncbigene', 'uniprot')
-        target: Target database key (e.g., 'uniprot', 'pdb')
+        source: Source TogoID dataset key (e.g., 'ncbigene', 'uniprot',
+            'pubchem_compound')
+        target: Target TogoID dataset key (e.g., 'uniprot', 'pdb',
+            'chembl_compound')
         ids: Source IDs to check. Accepts either a list of strings or a
             comma-separated string (e.g., ["672", "675"] or "672,675").
 
