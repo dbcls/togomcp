@@ -121,13 +121,13 @@ Common routes: `ncbigene → uniprot` · `uniprot → pdb` · `uniprot → chemb
 `ncbigene → ensembl_gene`. Multi-hop OK (`ncbigene → uniprot → pdb`). If empty, check
 ID format with `togoid_getDataset(src)`.
 
-**Never invent a dataset key.** `ncbi_protein`, `entrez_gene` and `uniprotkb` are not
-TogoID keys and every call using one fails. GenBank/ENA/DDBJ **protein** accessions
-(`AEK21611`) are `insdc_cds`, NOT `ncbi_protein`; NCBI Gene IDs are `ncbigene`. Given a
-bare accession, call `togoid_identifyId` — it returns candidate keys ordered
-most-specific-first, narrowable with `category=`. When the shape cannot decide (a bare
-number fits a dozen datasets), `verify=True` marks which datasets actually hold the ID
-(`attested`: yes/ambiguous/no) — slow, ≤10 IDs per call.
+**Never invent a dataset key**; it fails every call. `ncbi_protein` is `insdc_cds`
+(INSDC protein, `AEK21611`), `entrez_gene` is `ncbigene`, `uniprotkb` is `uniprot`.
+Six `database=` names are NOT TogoID keys: `pubchem` (CID: `pubchem_compound`), `chembl`
+(`chembl_compound`/`chembl_target`), `reactome`, `ensembl`, `oma`, `mbgd` (`_pathway`,
+`_gene`, `_protein` forms). For a bare accession, `togoid_identifyId` returns candidate
+keys most-specific-first (`category=` narrows); if the shape fits many datasets,
+`verify=True` marks which hold the ID (slow; ≤10 IDs per call).
 
 `getRelation` direction is not a constraint: TogoID registers most pairs one way only, but
 conversion traverses both. A result tagged `registered_direction: target-source` still

@@ -410,3 +410,40 @@ def test_length_ceiling_strips_the_generated_registry_lists(assembled_tools) -> 
     for generated in (", ".join(SPARQL_ENDPOINT_KEYS), ", ".join(ENDPOINT_NAMES), EXTERNAL_ENDPOINT_LIST):
         assert generated and generated in desc
     assert len(_written_text(desc)) < len(desc) - 500
+
+
+# RDF Portal `database=` names that are NOT TogoID dataset keys, and the TogoID
+# keys an agent must use instead. gpt-oss-120b on the trial chat passed
+# `pubchem`/`chembl` straight from get_MIE_file to togoid_getRelation (2026-11-29,
+# 2026-12-08) and ended the conversation on the error, so the mapping has to be
+# in the tool description itself, not only in the Usage Guide it skipped.
+_RDF_TO_TOGOID_KEYS = {
+    "pubchem": ("pubchem_compound", "pubchem_substance"),
+    "chembl": ("chembl_compound", "chembl_target"),
+    "reactome": ("reactome_pathway", "reactome_reaction"),
+    "ensembl": ("ensembl_gene", "ensembl_protein", "ensembl_transcript"),
+    "oma": ("oma_protein", "oma_group"),
+    "mbgd": ("mbgd_gene", "mbgd_organism"),
+}
+
+
+@pytest.mark.parametrize(
+    "tool_name", ["togoid_getRelation", "togoid_convertId", "togoid_countId"]
+)
+def test_togoid_key_tools_name_the_database_key_mismatch(assembled_tools, tool_name):
+    tool = next(t for t in assembled_tools if t.name == tool_name)
+    desc = tool.description or ""
+    missing = [
+        key for keys in _RDF_TO_TOGOID_KEYS.values() for key in keys if key not in desc
+    ]
+    assert "NOT THE run_sparql" in desc and not missing, (
+        f"{tool_name} description must spell out the database=/TogoID key "
+        f"mismatch; missing: {missing}"
+    )
+
+
+def test_togoid_alias_hints_cover_every_mismatched_database_name():
+    from togo_mcp.togoid import _DATASET_ALIAS_HINTS
+
+    for db, keys in _RDF_TO_TOGOID_KEYS.items():
+        assert set(keys) <= set(_DATASET_ALIAS_HINTS.get(db, ())), db

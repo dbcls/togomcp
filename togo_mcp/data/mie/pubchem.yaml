@@ -44,7 +44,7 @@ graphs:
       incomplete — role/application classes (drug, NSAID CHEBI_35475) carry NO structural subclasses here.
     id.nlm.nih.gov/mesh: >
       MeSH descriptors, co-hosted, ZERO IRI overlap. But PubChem entities carry NO direct subject-position MeSH
-      link (probed CID2244 → none), so there is no clean intra-endpoint SPARQL join — reach MeSH via TogoID on the CID.
+      link (probed CID2244 → none), so there is no clean intra-endpoint SPARQL join. TogoID has no CID→MeSH-descriptor pair either (see bridged_via_togoid).
     other_ontologies: >
       ~35 more shared rdfportal.org/ontology/* graphs (go, mondo, taxonomy, uberon, cl, so, sio, hp, eco, …) + owl#.
       Join targets only; none re-types a PubChem IRI (GROUP-BY-graph probed). GRAPH-pin explicitly to reach them.
@@ -329,7 +329,7 @@ examples:
     verified: {row_count: 1, has_values: ["CHEBI_15365", "acetylsalicylic acid"], date: "2026-07-22", row: "CHEBI_15365 'acetylsalicylic acid' -> CHEBI_33575 'carboxylic acid'"}
     teaches: "PubChem's ChEBI rdf:type IRIs ARE resolvable on the same endpoint: the co-hosted <ontology/efo> graph supplies their rdfs:label and structural subClassOf parent — a direct GRAPH join, no TogoID bridge. (Corrects the v2 claim that PubChem supports no cross-DB SPARQL.)"
     traps_avoided:
-      - "The label/hierarchy is in <ontology/efo>, NOT in any pubchem partition — pin that graph. MeSH is also co-hosted but has no direct compound link, so MeSH must go through TogoID (id_join_map)."
+      - "The label/hierarchy is in <ontology/efo>, NOT in any pubchem partition — pin that graph. MeSH is also co-hosted but has no direct compound link, and TogoID has no CID→MeSH-descriptor pair (see bridged_via_togoid)."
 
 # ── schema_delta: non-obvious predicates/vocab NO example above already demonstrates. ──
 schema_delta:
@@ -355,8 +355,9 @@ id_join_map:
     pubmed:       "cito:isDiscussedBy / cito:citesAsDataSource -> pubchem/reference/<PMID>"
     ncbiprotein:  "protein rdfs:seeAlso -> identifiers.org/ncbiprotein:<ACC>"
     wikidata:     "compound rdfs:seeAlso -> wikidata (~2-5% of compounds, mostly well-known drugs)"
-  bridged_via_togoid:             # NOT reachable by an intra-endpoint SPARQL join — use togoid_convertId on the CID/InChIKey
-    - "ChEMBL molecule, ChEBI (as a full ontology DB with the complete hierarchy), Ensembl, and MeSH (co-hosted but no direct compound link) route through TogoID on the CID or InChIKey."
+  bridged_via_togoid:             # NOT reachable by an intra-endpoint SPARQL join — use togoid_convertId on the bare CID (2244)
+    - "TogoID dataset keys are NOT the run_sparql database names: a CID is `pubchem_compound` (not `pubchem`; `pubchem_substance` is SIDs), a ChEMBL molecule is `chembl_compound` (not `chembl`), an InChIKey is `inchi_key`. Direct pairs from `pubchem_compound`: `chembl_compound`, `chebi` (the full ontology DB with the complete hierarchy), `inchi_key`, `drugbank` (2244 → CHEMBL25, 15365, BSYNRYMUTXBXSQ-UHFFFAOYSA-N)."
+    - "No compound-level route to MeSH or Ensembl. `pubchem_compound,chembl_compound,mesh` returns ChEMBL drug-INDICATION MeSH terms (diseases), not the compound's descriptor (use search_mesh_descriptor by name); `pubchem_compound,chembl_compound,chembl_target,ensembl_gene` gives the genes of its ChEMBL targets."
 
 # ── byte-count footer (spec §5 item 7) ──
 # v2: `wc -c togo_mcp/data/mie/pubchem.yaml` = 46728 bytes

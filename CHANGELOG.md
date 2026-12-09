@@ -13,6 +13,35 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+## [2.36.4] - 2026-12-09
+
+PATCH: no tool, parameter or return shape changed. Tool descriptions, three MIEs and one Usage Guide paragraph
+now tell agents the TogoID dataset keys that differ from `database=` names.
+
+### Fixed
+
+- TogoID dataset keys vs `database=` names. Six RDF Portal databases go by a different name in TogoID:
+  `pubchem` is `pubchem_compound` (or `_substance`/`_pathway`), `chembl` is `chembl_compound`/`chembl_target`,
+  and `reactome`, `ensembl`, `oma` and `mbgd` take suffixed keys. Nothing told an agent this, so one that had
+  just called `get_MIE_file(database="pubchem")` passed `pubchem` to `togoid_getRelation`. On the intro
+  page's trial chat, gpt-oss-120b did exactly that (2026-11-29, 2026-12-08) and then ended the conversation
+  without an answer. The mapping is now stated where the agent looks:
+  - in the `togoid_getRelation`/`togoid_convertId`/`togoid_countId` descriptions, which every client sees
+    whether or not it reads the Usage Guide;
+  - in the chebi/chembl/pubchem MIEs' TogoID routes, which now name the exact keys (every named route was
+    run on live IDs);
+  - in the Usage Guide's TogoID section, rewritten so the core stays the same size.
+  `oma` and `mbgd` were added to the "did you mean" hints.
+- `togoid_convertId`'s description was cut at an `IMPORTANT WORKFLOW:` line, which FastMCP took for a
+  section header. Everything after it never reached clients, including the warning about guessed dataset
+  keys. The heading is gone and the text is rewritten as statements rather than instructions.
+- MIE TogoID claims corrected. `pubchem` said MeSH is reached "via TogoID on the CID", and `chebi` listed
+  MeSH among its TogoID routes. TogoID has no compound→MeSH-descriptor pair. The only path,
+  `pubchem_compound,chembl_compound,mesh`, uses ChEMBL's "has related phenotype" relation, so it returns a
+  drug's INDICATIONS (disease MeSH terms), not its descriptor. The MIEs now say so and point to
+  `search_mesh_descriptor` for the descriptor. Likewise, a compound has no route to Ensembl except through
+  its ChEMBL targets.
+
 ## [2.36.3] - 2026-12-08
 
 PATCH: no tool, parameter or return shape changed; only tool-annotation metadata.
@@ -4306,6 +4335,7 @@ _MIE database onboarding and revisions land continuously and are summarised per
 release above; see git history for the full detail._
 
 [Unreleased]: https://github.com/dbcls/togomcp/compare/v2.36.1...HEAD
+[2.36.4]: https://github.com/dbcls/togomcp/compare/v2.36.3...v2.36.4
 [2.36.3]: https://github.com/dbcls/togomcp/compare/v2.36.2...v2.36.3
 [2.36.2]: https://github.com/dbcls/togomcp/compare/v2.36.1...v2.36.2
 [2.36.1]: https://github.com/dbcls/togomcp/compare/v2.36.0...v2.36.1
