@@ -13,6 +13,12 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+## [2.37.0] - 2026-12-11
+
+MINOR: no tool or parameter added or removed, and no return shape changed. The `database` parameter description
+of `run_sparql`/`get_MIE_file` now ends with a one-line summary of every database, and the Usage Guide's compact
+catalog uses the same lines. Database registration now has one hand-edited source.
+
 ### Changed
 
 - The Usage Guide's compact database catalog is now one short line per database (`- **key** — what it holds`)
@@ -21,8 +27,7 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
   The same one-line summaries are appended to the `database` parameter description of `run_sparql`/`get_MIE_file`,
   for agents that query without reading the guide (its catalog reached about a third of claude.ai SPARQL sessions
   in the 2026-07..12 log). The guide stays the route for new databases: tool schemas are cached by clients, the
-  guide is not. A 10-question
-  × 3 canary against the previous core (2026-12-11) found no score difference (Opus 4.8: −0.20 ± 0.90; Gemma4:
+  guide is not. A 10-question × 3 canary against the previous core (2026-12-11) found no score difference (Opus 4.8: −0.20 ± 0.90; Gemma4:
   −0.57 ± 0.57) and the same database selections, with an answering cost about 10% lower.
 - Database registration has one hand-edited source, `resources/databases.yaml`. `endpoints.csv`, the guide's
   endpoint table, "`primary` hosts N" and the per-endpoint counts in the `TogoMCP_Usage_Guide` description are
@@ -4350,7 +4355,8 @@ their own file. No tool-surface change; the served MIE/guide content is correcte
 _MIE database onboarding and revisions land continuously and are summarised per
 release above; see git history for the full detail._
 
-[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.36.1...HEAD
+[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.37.0...HEAD
+[2.37.0]: https://github.com/dbcls/togomcp/compare/v2.36.4...v2.37.0
 [2.36.4]: https://github.com/dbcls/togomcp/compare/v2.36.3...v2.36.4
 [2.36.3]: https://github.com/dbcls/togomcp/compare/v2.36.2...v2.36.3
 [2.36.2]: https://github.com/dbcls/togomcp/compare/v2.36.1...v2.36.2
