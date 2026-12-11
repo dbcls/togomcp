@@ -38,12 +38,12 @@ Quick hints: "MANE" → `ensembl` · "drug targets" → `chembl` · "clinical va
 - **bh26microbes** — KEGG Orthology assignments for microbial genomes (experimental)
 - **bmrb** — biomolecular NMR data
 - **brenda** — enzyme data by EC number
-- **cellosaurus** — cell lines
-- **chebi** — chemical entity ontology
-- **chembl** — bioactive molecules, assays, drug targets
+- **cellosaurus** — cell lines across species: lineage, STR, mutations, misidentification
+- **chebi** — chemical entity ontology: classes, formulas, roles
+- **chembl** — bioactive molecules, bioactivities (IC50/Ki), targets, mechanisms
 - **clinvar** — clinical significance of human variants
 - **ddbj** — nucleotide sequence records (INSDC)
-- **ensembl** — genome annotation - genes, transcripts, proteins
+- **ensembl** — genome annotation: genes, transcripts, proteins
 - **fantabio** — human/mouse promoters and enhancers
 - **glycosmos** — glycans, glycoproteins, glycogenes
 - **go** — Gene Ontology terms
@@ -54,7 +54,7 @@ Quick hints: "MANE" → `ensembl` · "drug targets" → `chembl` · "clinical va
 - **jcm** — JCM microbial strain catalogue (RDF Portal copy)
 - **jogo** — phased human gene haplotypes
 - **jpostdb** — mass-spectrometry proteomics datasets
-- **lipidmaps** — lipid structures and classification
+- **lipidmaps** — LIPID MAPS lipid structures, 8-category classification
 - **lotus** — natural products and their source organisms
 - **marpolbase** — Marchantia polymorpha genome annotation
 - **massbank** — reference MS/MS spectra of small molecules
@@ -62,7 +62,7 @@ Quick hints: "MANE" → `ensembl` · "drug targets" → `chembl` · "clinical va
 - **mco** — mouse chromosomes
 - **medgen** — clinical concepts with disease-gene links
 - **mediadive** — microbial growth-media recipes
-- **mesh** — MeSH biomedical thesaurus
+- **mesh** — MeSH thesaurus: descriptor tree, supplementary chemicals
 - **mogplus** — mouse strain genome variants
 - **mondo** — disease ontology with cross-references
 - **nando** — Japanese intractable-disease ontology
@@ -72,7 +72,7 @@ Quick hints: "MANE" → `ensembl` · "drug targets" → `chembl` · "clinical va
 - **ontology** — other ontologies (HP, UBERON, CL, SO, EFO, ...)
 - **pdb** — 3D macromolecular structures
 - **pubcasefinder** — rare diseases linked to HPO phenotypes
-- **pubchem** — chemical compounds, descriptors, drug roles
+- **pubchem** — chemical compounds, descriptors, bioassay results, drug roles
 - **pubmed** — biomedical literature citations, MeSH indexing
 - **pubtator** — text-mined gene/disease/variant mentions in PubMed
 - **reactome** — curated pathways and reactions
@@ -84,11 +84,11 @@ Quick hints: "MANE" → `ensembl` · "drug targets" → `chembl` · "clinical va
 - **rikenbrc_mouse** — RIKEN BRC mouse strain catalogue
 - **rikenbrc_plant** — RIKEN BRC plant resource catalogue
 - **supercon** — superconducting materials (not biology)
-- **swisslipids** — curated lipid knowledge base
+- **swisslipids** — curated lipids, 6-level hierarchy, fatty-acid sn-positions
 - **taxonomy** — NCBI taxonomy tree
 - **tismed** — tissue-specific human genes and proteins
 - **togovar** — human genome variants, frequencies, consequences
-- **uniprot** — proteins - sequence, function, GO, variants, disease
+- **uniprot** — proteins: sequence, function, GO, variants, disease
 - **wikipathways** — community-curated pathway diagrams
 
 **Not an RDF Portal database — KEGG.** `database="kegg"` is invalid on `run_sparql` and `get_MIE_file`: KEGG has no SPARQL endpoint and no MIE. The `kegg_*` tools exist only on a local stdio server whose operator enabled them. **If no `kegg_*` tool is listed, KEGG is unavailable in this session**; `reactome` and `rhea` cover pathways over SPARQL. The absence is a licensing decision of the deployment, not an error, and nothing the user does in this session changes it. When the tools ARE present, this guide carries a KEGG section with the details.
