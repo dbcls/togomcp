@@ -1,6 +1,5 @@
 import asyncio
 import contextlib
-import csv
 import hashlib
 import ipaddress
 import json
@@ -29,6 +28,8 @@ from starlette.responses import (
     PlainTextResponse,
     StreamingResponse,
 )
+
+from togo_mcp import registry as _registry_mod
 
 # Set up logging
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
@@ -253,36 +254,24 @@ def _endpoint_down_message(url: str, *, cached_for: float | None = None) -> str:
     )
 
 
-def load_sparql_endpoints(path: str) -> dict[str, dict[str, str]]:
-    """Load SPARQL endpoints from a CSV file.
-
-    Returns a dictionary keyed by database name with values containing:
-    - url: The SPARQL endpoint URL
-    - endpoint_name: Short name for the endpoint (e.g., 'ebi', 'sib')
-    - keyword_search: The keyword search API to use
-    """
-    endpoints = {}
-    with open(path, encoding="utf-8") as csvfile:
-        reader = csv.reader(csvfile)
-        next(reader)  # Skip header
-        for row in reader:
-            db_name, endpoint_url, endpoint_name, keyword_search_api = row
-            key = db_name.lower().replace(" ", "_").replace("-", "")
-            endpoints[key] = {
-                "url": endpoint_url,
-                "endpoint_name": endpoint_name,
-                "keyword_search": keyword_search_api,
-            }
-    return endpoints
-
-
-# The SPARQL endpoints for various RDF databases, loaded from a CSV file.
-SPARQL_ENDPOINT = load_sparql_endpoints(ENDPOINTS_CSV)
+# The SPARQL endpoints for the RDF databases, from the registry
+# (data/resources/databases.yaml). endpoints.csv is GENERATED from the same file
+# (scripts/generate_registry_outputs.py) and stays for the MIE/benchmark checker
+# scripts and /stats; the server does not read it for routing.
+_REGISTRY = _registry_mod.load_registry()
+SPARQL_ENDPOINT = _registry_mod.sparql_endpoint_map(_REGISTRY)
+# What each database holds, in a few words. This reaches the agents that skip
+# TogoMCP_Usage_Guide — its catalog reached about a third of claude.ai SPARQL
+# sessions in the 2026-07..12 log — so it carries the summaries the core catalog
+# also shows. It is NOT the route for new databases: clients cache tool schemas
+# (ChatGPT for months), while the guide is fetched at query time.
+DATABASE_SUMMARIES = _registry_mod.database_summaries(_REGISTRY)
 DATABASE_DESCRIPTION = (
     "Name of a single RDF database. Must be exactly one of: "
     f"{', '.join(SPARQL_ENDPOINT.keys())}. "
     "Do NOT pass an endpoint group name here (e.g. 'ebi', 'sib') — those go "
-    "in endpoint_name instead."
+    "in endpoint_name instead. What each holds: "
+    f"{DATABASE_SUMMARIES}."
 )
 
 # Build reverse lookups for endpoint_name -> url and list of databases per endpoint
@@ -317,7 +306,7 @@ def _external_endpoint_list() -> str:
     return "; ".join(f"{', '.join(dbs)} ({url})" for url, dbs in external.items())
 
 
-# Generated from endpoints.csv; grows with every external database. The tool-
+# Built from the registry (databases.yaml); grows with every external database. The tool-
 # description length test excludes it (and the database/endpoint_name lists).
 EXTERNAL_ENDPOINT_LIST = _external_endpoint_list()
 ENDPOINT_HOSTING_SUMMARY = (

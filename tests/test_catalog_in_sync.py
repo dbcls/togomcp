@@ -49,13 +49,24 @@ def test_full_catalog_is_hidden_from_the_core_glob():
     assert gen.FULL_CATALOG.name not in {p.name for p in gen.OUT_FILE.parent.glob("*.md")}
 
 
-def test_compact_rows_carry_keywords_and_stay_one_line():
-    """Agents look databases up by keyword (2026-10 transcripts), so the compact row
-    keeps a few; and one line per database is what keeps the core under its budget."""
+def test_compact_rows_are_one_short_line_per_database():
+    """One line per database — key and registry summary — is what keeps the core
+    under its budget as databases are added (~50 chars a row; the pre-2.37 rows
+    with description and keywords were ~230 and filled the core at 58 databases).
+    Descriptions and keywords live in the MIE and the full reference catalog."""
     gen = _load_generator()
-    rows = [l for l in gen.build().splitlines() if l.startswith("- **") and " — " in l and "_[" in l]
-    assert len(rows) == len(gen.load_records())
-    assert max(map(len, rows)) < 400
+    records = gen.load_records()
+    # Only the rows under "What each holds": the category index above it uses the
+    # same `- **name** — ` shape, and `taxonomy` is both a category and a database.
+    text = gen.build()
+    assert "**What each holds**" in text
+    db_part = text.split("**What each holds**", 1)[1]
+    rows = [line for line in db_part.splitlines() if line.startswith("- **") and " — " in line]
+    by_key = {r.split("**")[1]: r for r in rows}
+    assert set(by_key) >= {r["database"] for r in records}
+    for r in records:
+        assert by_key[r["database"]] == f"- **{r['database']}** — {r['summary']}"
+    assert max(len(by_key[r["database"]]) for r in records) < 100
 
 
 def test_local_only_parts_match_generator():

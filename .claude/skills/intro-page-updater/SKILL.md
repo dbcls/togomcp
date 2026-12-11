@@ -26,7 +26,7 @@ When a section is out of date, do not re-derive it from memory. Read the canonic
 
 | Section                  | Canonical source                                                                       |
 |--------------------------|----------------------------------------------------------------------------------------|
-| **Available Databases**  | `togo_mcp/data/mie/*.yaml` (one card per file, **excluding `supercon.yaml`**) + `togo_mcp/data/resources/endpoints.csv` |
+| **Available Databases**  | `togo_mcp/data/resources/databases.yaml` (one card per entry, **except those with `intro_page: false`**) + the entry's `togo_mcp/data/mie/<db>.yaml` |
 | **Available Tools**      | `@mcp.tool(...)` decorators in `togo_mcp/*.py` (root server, plus `togoid.py` and `ncbi_tools.py` mounted as `togoid_*` and `ncbi_*`) |
 | **Preprint**             | `README.md` (top-level) — citation block                                                |
 | **Setup Guide**          | `make_intro.md` (Claude/ChatGPT/Gemini blocks) + the URLs for each platform's MCP docs |
@@ -40,14 +40,14 @@ When a section is out of date, do not re-derive it from memory. Read the canonic
 
 ### Scenario 1: New database added
 
-A new database appears when there is a new `togo_mcp/data/mie/<db>.yaml` AND a new row in `togo_mcp/data/resources/endpoints.csv`. (One without the other is incomplete onboarding — flag it.)
+A new database appears when there is a new entry under `databases:` in `togo_mcp/data/resources/databases.yaml` AND a new `togo_mcp/data/mie/<db>.yaml`. (One without the other is incomplete onboarding — flag it; `tests/test_registry_in_sync.py` also fails.) `endpoints.csv` is generated from the registry; do not use it as the signal.
 
 To add the card:
 
 1. Read the new MIE file's `schema_info.title` and `schema_info.description`.
 2. Condense the description to **one or two sentences** (~150–250 chars), preserving concrete numbers (record counts, version, what's covered). Match the tone of existing cards — declarative, no marketing language.
 3. Insert a `<div class="db-card">…</div>` block in the `#databases` section. **Pick the position by domain affinity** with neighboring cards (proteins block, chemistry block, gene/genomics block, disease/clinical block, vocabulary/ontology block, taxonomy block, microbiology block, sequence block, etc.) — do not just append. The visual grouping matters because the grid auto-flows by source order.
-4. **Skip `supercon.yaml`** — it is intentionally excluded per the spec.
+4. **Skip every entry with `intro_page: false`** in `databases.yaml` (today: supercon, nbrc, bh26microbes). `tests/test_registry_in_sync.py::test_intro_page_card_count_matches_the_registry` checks that the EN and JA card counts equal the number of entries without that flag, so add the card to `togomcp-intro-ja.html` too.
 
 ### Scenario 2: Database removed or renamed
 
@@ -110,7 +110,7 @@ These are not strict rules but the patterns to match unless there's a reason to 
 
 ## Pre-finalisation checklist
 
-- [ ] Every `togo_mcp/data/mie/<db>.yaml` (except `supercon.yaml`) has a corresponding `<div class="db-card">` and vice versa
+- [ ] Every `databases.yaml` entry without `intro_page: false` has a corresponding `<div class="db-card">` (EN and JA) and vice versa
 - [ ] Every `@mcp.tool` in `togo_mcp/*.py` has a corresponding `<div class="tool-item">` and vice versa (with correct mount prefix)
 - [ ] Tool tags in the three Examples reference real, current tool names
 - [ ] Hero endpoint URL is `https://togomcp.rdfportal.org/mcp`
@@ -123,7 +123,7 @@ These are not strict rules but the patterns to match unless there's a reason to 
 
 - ❌ Regenerating the file end-to-end from `make_intro.md`. The spec is a guide, not a generator — running it through an LLM produces a different page each time and erases hand-tuning. Edit in place.
 - ❌ Adding a card by appending to the end of the grid. The grouping is intentional.
-- ❌ Including `supercon.yaml` in the database list — it is excluded by spec.
+- ❌ Adding a card for an `intro_page: false` database (supercon, nbrc, bh26microbes) — they are excluded on purpose.
 - ❌ Inventing record counts or coverage figures. If you don't have a verified number, drop the figure.
 - ❌ Forgetting the mount prefix on `togoid_*` / `ncbi_*` tools.
 - ❌ Editing only the rendered HTML when a structural change should also update `make_intro.md`.
