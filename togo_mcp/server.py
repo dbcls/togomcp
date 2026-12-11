@@ -30,6 +30,8 @@ from starlette.responses import (
     StreamingResponse,
 )
 
+from togo_mcp import registry as _registry_mod
+
 # Set up logging
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -276,13 +278,23 @@ def load_sparql_endpoints(path: str) -> dict[str, dict[str, str]]:
     return endpoints
 
 
-# The SPARQL endpoints for various RDF databases, loaded from a CSV file.
-SPARQL_ENDPOINT = load_sparql_endpoints(ENDPOINTS_CSV)
+# The SPARQL endpoints for the RDF databases, from the registry
+# (data/resources/databases.yaml). endpoints.csv is GENERATED from the same file
+# (scripts/generate_registry_outputs.py) and stays for scripts and stats; the
+# server no longer reads it for routing.
+_REGISTRY = _registry_mod.load_registry()
+SPARQL_ENDPOINT = _registry_mod.sparql_endpoint_map(_REGISTRY)
+# What each database holds, in a few words. This parameter description is the only
+# database list EVERY client receives — the guide's catalog reached about a third
+# of claude.ai SPARQL sessions in the 2026-07..12 log — so it carries the summaries
+# the core catalog also shows.
+DATABASE_SUMMARIES = _registry_mod.database_summaries(_REGISTRY)
 DATABASE_DESCRIPTION = (
     "Name of a single RDF database. Must be exactly one of: "
     f"{', '.join(SPARQL_ENDPOINT.keys())}. "
     "Do NOT pass an endpoint group name here (e.g. 'ebi', 'sib') — those go "
-    "in endpoint_name instead."
+    "in endpoint_name instead. What each holds: "
+    f"{DATABASE_SUMMARIES}."
 )
 
 # Build reverse lookups for endpoint_name -> url and list of databases per endpoint

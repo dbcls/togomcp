@@ -55,14 +55,6 @@ REFERENCE_HEADER = (
     "The always-loaded core is `TogoMCP_Usage_Guide()`.\n\n"
 )
 
-# Compact-row budget. Per database the core pays roughly
-# len(key) + COMPACT_TITLE_CAP + COMPACT_DESC_CAP + the keywords; at 45 databases
-# that is ~10 KB. Raise these only together with the core size guard
-# (tests/test_usage_guide_size.py).
-COMPACT_TITLE_CAP = 32
-COMPACT_DESC_CAP = 110
-COMPACT_KEYWORDS = 6
-
 # Guide parts served ONLY when the tools they document are actually mounted.
 # Deliberately in a SUBDIRECTORY: the guide assembles `sorted(glob("*.md"))` over
 # the top level, so anything here is invisible to that glob and can never be
@@ -97,12 +89,22 @@ def _first_sentence(text: str, cap: int = 200) -> str:
     return out
 
 
+def _summaries() -> dict[str, str]:
+    """Per-database `summary` from the registry (togo_mcp/data/resources/databases.yaml)."""
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+    from togo_mcp.registry import load_registry
+
+    return {k: d["summary"] for k, d in load_registry()["databases"].items()}
+
+
 def load_records(mie_dir: Path = MIE_DIR) -> list[dict]:
     """Read the discovery block of every served MIE into catalog records.
 
     Mirrors the server's `_load_databases_cache`: read `discovery` (v3) or
     `schema_info` (v2), lowercase keywords/categories. Database key = filename.
     """
+    summaries = _summaries()
     records: list[dict] = []
     for path in sorted(mie_dir.glob("*.yaml")):
         db = path.stem
@@ -120,6 +122,7 @@ def load_records(mie_dir: Path = MIE_DIR) -> list[dict]:
                 "database": db,
                 "title": (disc.get("title") or "").strip() or db,
                 "description": _first_sentence(disc.get("description") or ""),
+                "summary": summaries.get(db, ""),
                 "keywords": [
                     str(k).lower() for k in (disc.get("keywords") or []) if str(k).strip()
                 ],
@@ -131,17 +134,6 @@ def load_records(mie_dir: Path = MIE_DIR) -> list[dict]:
     return records
 
 
-def _cap(text: str, cap: int) -> str:
-    return text if len(text) <= cap else text[: cap - 1].rstrip() + "…"
-
-
-def _short_title(title: str) -> str:
-    """`BacDive — Bacterial Diversity Metadatabase` → `BacDive`: the part an agent
-    recognizes. The long form stays in the full catalog."""
-    head = re.split(r"\s+[—–-]\s+|\s+\(", title, maxsplit=1)[0].strip()
-    return _cap(head or title, COMPACT_TITLE_CAP)
-
-
 def _category_index(records: list[dict]) -> dict[str, list[str]]:
     cat_index: dict[str, list[str]] = {}
     for r in records:
@@ -151,24 +143,28 @@ def _category_index(records: list[dict]) -> dict[str, list[str]]:
 
 
 def render_compact_catalog(records: list[dict]) -> str:
-    """The catalog that ships in the core: one line per database.
+    """The catalog that ships in the core: the category index plus one SHORT line per
+    database — its key and the registry `summary` (a few words).
 
-    Agents use the catalog as a lookup — in the 2026-10 runs nearly every fetch from
-    the saved guide was a grep for a database name or a data keyword — so each row
-    keeps the first COMPACT_KEYWORDS keywords next to a capped description. The
-    full descriptions and keyword lists are one get_workflow call away.
+    Before 2.37 each row also carried a capped MIE description and six keywords
+    (~230 chars/database), which filled the 40,000-char core: at 58 databases the
+    next add would not fit. The production log (2026-07-27..12-10) showed the
+    longer text was not being replaced by anything agents fetch — the full catalog
+    reference was read 9 times against 20,269 guide calls — so the detail moved to
+    where agents DO go before querying: the MIE (`get_MIE_file`, 23,598 calls).
+    The same summaries ride in the `database` parameter description, the only
+    database list every client receives.
     """
     records = sorted(records, key=lambda r: r["database"])
     lines: list[str] = []
     lines.append("## 📚 DATABASE CATALOG")
     lines.append("")
     lines.append(
-        f"All {len(records)} RDF databases, one line each: what it is *for*, then its top "
-        "keywords. Scan by the KIND of data you need (not by entity name), pick 1–3 "
-        "candidates, then `get_MIE_file(database)` before any `run_sparql`. The exact "
-        "`database=` key is **bold**. Full descriptions and every keyword: reference "
-        "file `database-catalog.md` (see 📎 MORE DETAIL) — fetch it only if these lines "
-        "do not separate your candidates."
+        f"All {len(records)} RDF databases. Pick by the KIND of data you need (not by "
+        "entity name): find 1–3 candidates in the category index, check what each "
+        "holds in the list below, then `get_MIE_file(database)` before any "
+        "`run_sparql` — the MIE describes the database in full. The exact "
+        "`database=` key is **bold**."
     )
     lines.append("")
     lines.append(
@@ -184,15 +180,10 @@ def render_compact_catalog(records: list[dict]) -> str:
         members = " ".join(f"`{db}`" for db in sorted(cat_index[cat]))
         lines.append(f"- **{cat}** — {members}")
     lines.append("")
-    lines.append("**All databases** (alphabetical):")
+    lines.append("**What each holds** (alphabetical):")
     lines.append("")
     for r in records:
-        desc = _cap(r["description"].rstrip("…").rstrip(), COMPACT_DESC_CAP)
-        kws = ", ".join(r["keywords"][:COMPACT_KEYWORDS])
-        row = f"- **{r['database']}** — {_short_title(r['title'])}. {desc}"
-        if kws:
-            row += f" _[{kws}]_"
-        lines.append(row)
+        lines.append(f"- **{r['database']}** — {r['summary']}")
     lines.append("")
     return "\n".join(lines)
 
@@ -377,6 +368,15 @@ def build_local_only() -> str:
     return render_local_only_kegg()
 
 
+def generated_files() -> list[tuple[Path, str]]:
+    """(path, content-without-final-newline) for every file this generator owns."""
+    return [
+        (OUT_FILE, build()),
+        (FULL_CATALOG, build_full()),
+        (LOCAL_ONLY_KEGG, build_local_only()),
+    ]
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--check", action="store_true", help="exit 1 if the committed file is stale")
@@ -396,11 +396,7 @@ def main(argv: list[str] | None = None) -> int:
     # All generated files are checked/written together; a stale reference or
     # local-only file is exactly as wrong as a stale core catalog, it is just served
     # to fewer clients.
-    outputs = [
-        (OUT_FILE, build()),
-        (FULL_CATALOG, build_full()),
-        (LOCAL_ONLY_KEGG, build_local_only()),
-    ]
+    outputs = generated_files()
 
     if args.stdout:
         for path, content in outputs:
