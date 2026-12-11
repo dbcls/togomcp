@@ -50,7 +50,7 @@ Before discovery, the target database must be an entry under `databases:` in `./
    - `summary` — what the database holds, at most 70 characters, phrased to tell it apart from its neighbours (it is shown in the Usage Guide catalog and on the `database` parameter). Draft it now; revise after Phase 2 if discovery shows otherwise.
    - `intro_page: false` only if the user says the database should not get a card on the intro page.
 
-4. **Add** the entry under `databases:` with `Edit` (do not reorder existing entries), then run `uv run python scripts/generate_registry_outputs.py` to regenerate `endpoints.csv` and the derived guide text. Its `--check` (and the test suite) will fail until the MIE file exists — that is expected until Phase 6.
+4. **Add** the entry under `databases:` with `Edit` (do not reorder existing entries), then run `uv run python scripts/generate_registry_outputs.py` to regenerate `endpoints.csv` and the derived guide text. Until the MIE file exists it prints a "no MIE" warning but still writes everything (the MIE checker scripts in Phase 5 read `endpoints.csv`); its `--check` and the test suite fail until then — expected until Phase 6.
 
 5. **If the dataset isn't on the rdfportal.org page**, do **not** invent values. Tell the user, ask them for the SPARQL endpoint URL directly, then return to step 3 with their input.
 

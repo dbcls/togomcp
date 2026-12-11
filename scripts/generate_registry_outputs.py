@@ -106,6 +106,10 @@ def outputs(registry: dict) -> list[tuple[Path, str]]:
     ]
 
 
+def _rel(path: Path) -> str:
+    return str(path.relative_to(REPO_ROOT)) if path.is_relative_to(REPO_ROOT) else str(path)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--check", action="store_true", help="exit 1 if any derived file is stale")
@@ -122,13 +126,16 @@ def main(argv: list[str] | None = None) -> int:
     # leaks a "file not found" path to agents; an MIE without a key is unreachable.
     mie_keys = {p.stem for p in (REPO_ROOT / "togo_mcp" / "data" / "mie").glob("*.yaml")}
     reg_keys = set(registry["databases"])
-    if mie_keys != reg_keys:
+    # Write mode still writes: onboarding adds the registry entry first (Phase 0 of
+    # the mie-generator skill) and the MIE last, and the MIE checkers read
+    # endpoints.csv in between. Only --check (the test suite) fails on it.
+    mie_mismatch = mie_keys != reg_keys
+    if mie_mismatch:
         print(
             f"registry: databases.yaml and data/mie/ disagree — no MIE: "
             f"{sorted(reg_keys - mie_keys)}; not in registry: {sorted(mie_keys - reg_keys)}",
             file=sys.stderr,
         )
-        return 1
 
     def current(path: Path) -> str:
         # newline="" keeps CRLF visible, so a CSV that lost its CRLF is stale.
@@ -140,12 +147,14 @@ def main(argv: list[str] | None = None) -> int:
     stale = [p for p, content in expected if current(p) != content]
     if args.check:
         if stale:
-            names = ", ".join(str(p.relative_to(REPO_ROOT)) for p in stale)
+            names = ", ".join(_rel(p) for p in stale)
             print(
                 f"registry OUT OF SYNC: {names}. "
                 "Run: uv run python scripts/generate_registry_outputs.py",
                 file=sys.stderr,
             )
+            return 1
+        if mie_mismatch:
             return 1
         print("registry outputs in sync.")
         return 0
@@ -154,7 +163,7 @@ def main(argv: list[str] | None = None) -> int:
         if path in stale:
             with open(path, "w", encoding="utf-8", newline="") as fh:
                 fh.write(content)
-            print(f"wrote {path.relative_to(REPO_ROOT)}")
+            print(f"wrote {_rel(path)}")
     if not stale:
         print("nothing to do; all derived files in sync.")
     return 0

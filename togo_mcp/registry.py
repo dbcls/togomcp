@@ -9,6 +9,7 @@ stale. Kept free of server imports so scripts and tests can use it cheaply.
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -28,6 +29,8 @@ class RegistryError(ValueError):
     """The registry is malformed. Raised at import, so a bad edit fails the boot."""
 
 
+_KEY_RE = re.compile(r"[a-z0-9_]+")
+
 def load_registry(path: Path | str = REGISTRY_PATH) -> dict[str, Any]:
     """Load and validate the registry.
 
@@ -36,8 +39,13 @@ def load_registry(path: Path | str = REGISTRY_PATH) -> dict[str, Any]:
     entry carries its endpoint's `url` resolved, so callers need not join.
     """
     data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    if not isinstance(data, dict):
+        raise RegistryError(f"{path}: top level must be a mapping with `endpoints:` and `databases:`")
     endpoints_raw = data.get("endpoints") or {}
     databases_raw = data.get("databases") or {}
+    for section, raw in (("endpoints", endpoints_raw), ("databases", databases_raw)):
+        if not isinstance(raw, dict):
+            raise RegistryError(f"{path}: `{section}:` must be a mapping (key: fields), not a {type(raw).__name__}")
     errors: list[str] = []
 
     endpoints: dict[str, dict[str, Any]] = {}
@@ -53,10 +61,10 @@ def load_registry(path: Path | str = REGISTRY_PATH) -> dict[str, Any]:
     for key, db in databases_raw.items():
         db = db or {}
         key = str(key)
-        if key != key.lower() or " " in key or "-" in key:
-            # server.load_sparql_endpoints normalized keys this way; the registry
-            # stores them already normalized so the key IS what clients send.
-            errors.append(f"database {key!r}: keys are lowercase, no spaces or hyphens")
+        if not _KEY_RE.fullmatch(key):
+            # The key IS the `database=` value clients send, so it is stored already
+            # normalized: the slug with spaces, dots and dashes stripped.
+            errors.append(f"database {key!r}: keys are lowercase letters, digits and underscores")
         if extra := set(db) - _DATABASE_FIELDS:
             errors.append(f"database {key!r}: unknown field(s) {sorted(extra)}")
         ep_name = db.get("endpoint")

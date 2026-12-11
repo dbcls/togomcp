@@ -56,7 +56,12 @@ def test_compact_rows_are_one_short_line_per_database():
     Descriptions and keywords live in the MIE and the full reference catalog."""
     gen = _load_generator()
     records = gen.load_records()
-    rows = [l for l in gen.build().splitlines() if l.startswith("- **") and " — " in l]
+    # Only the rows under "What each holds": the category index above it uses the
+    # same `- **name** — ` shape, and `taxonomy` is both a category and a database.
+    text = gen.build()
+    assert "**What each holds**" in text
+    db_part = text.split("**What each holds**", 1)[1]
+    rows = [line for line in db_part.splitlines() if line.startswith("- **") and " — " in line]
     by_key = {r.split("**")[1]: r for r in rows}
     assert set(by_key) >= {r["database"] for r in records}
     for r in records:

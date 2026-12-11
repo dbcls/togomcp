@@ -89,6 +89,10 @@ def test_intro_page_card_count_matches_the_registry(page: str) -> None:
         ("endpoints: {a: {url: u}}\ndatabases: {x: {endpoint: a, summary: s, colour: red}}", "unknown field"),
         ("endpoints: {a: {url: u}, b: {url: v}}\ndatabases: {x: {endpoint: a, summary: s}}", "hosts no database"),
         ("endpoints: {a: {url: u}}\ndatabases: {X-y: {endpoint: a, summary: s}}", "lowercase"),
+        ("endpoints: {a: {url: u}}\ndatabases: {foo.bar: {endpoint: a, summary: s}}", "lowercase"),
+        ("endpoints: {a: {url: u}}\ndatabases: [x, y]", "`databases:` must be a mapping"),
+        ("endpoints: [a]\ndatabases: {x: {endpoint: a, summary: s}}", "`endpoints:` must be a mapping"),
+        ("- just a list", "top level must be a mapping"),
         ("endpoints: {a: {url: u}}\ndatabases: {x: {endpoint: a, summary: " + "w" * 80 + "}}", "chars"),
     ],
 )
@@ -103,3 +107,19 @@ def test_endpoint_table_notes_key_name_mismatch_automatically() -> None:
     table = reg.render_endpoint_table(reg.load_registry())
     assert "| **nims** | 1 | `supercon` ← key ≠ endpoint name |" in table
     assert "**`oma`**" in table
+
+
+def test_generator_writes_before_the_mie_exists_but_check_fails(tmp_path: Path, monkeypatch, capsys) -> None:
+    """Onboarding adds the registry entry first and the MIE last (mie-generator
+    Phase 0), and the MIE checker scripts read endpoints.csv in between. So a plain
+    run must still write endpoints.csv for a key with no MIE yet; only --check fails."""
+    gen = _generator()
+    registry = reg.load_registry()
+    registry["databases"]["zzz_onboarding"] = dict(registry["databases"]["uniprot"], summary="test")
+    csv_out = tmp_path / "endpoints.csv"
+    monkeypatch.setattr(gen.reg, "load_registry", lambda: registry)
+    monkeypatch.setattr(gen, "outputs", lambda r: [(csv_out, reg.render_endpoints_csv(r))])
+    assert gen.main([]) == 0
+    assert "zzz_onboarding" in csv_out.read_text(encoding="utf-8")
+    assert "no MIE: ['zzz_onboarding']" in capsys.readouterr().err
+    assert gen.main(["--check"]) == 1

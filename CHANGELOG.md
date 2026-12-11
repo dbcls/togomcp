@@ -19,12 +19,15 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
   under a category index, instead of truncated MIE titles plus keyword lists. The core guide's worst case drops
   from 39,996 characters (4 under the 40,000 limit, so the next database would have broken it) to about 30,000.
   The same one-line summaries are appended to the `database` parameter description of `run_sparql`/`get_MIE_file`,
-  which is the only database list every client receives, including clients whose cached guide is old. A 10-question
+  for agents that query without reading the guide (its catalog reached about a third of claude.ai SPARQL sessions
+  in the 2026-07..12 log). The guide stays the route for new databases: tool schemas are cached by clients, the
+  guide is not. A 10-question
   × 3 canary against the previous core (2026-12-11) found no score difference (Opus 4.8: −0.20 ± 0.90; Gemma4:
   −0.57 ± 0.57) and the same database selections, with an answering cost about 10% lower.
 - Database registration has one hand-edited source, `resources/databases.yaml`. `endpoints.csv`, the guide's
   endpoint table, "`primary` hosts N" and the per-endpoint counts in the `TogoMCP_Usage_Guide` description are
-  generated from it, so adding a database no longer means keeping five copies in step by hand.
+  generated from it, so adding a database no longer means keeping five copies in step by hand. Never hand-edit
+  `endpoints.csv` now; `tests/test_registry_in_sync.py` fails on drift.
 
 ## [2.36.4] - 2026-12-09
 
