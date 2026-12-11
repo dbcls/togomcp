@@ -91,11 +91,17 @@ def _first_sentence(text: str, cap: int = 200) -> str:
 
 def _summaries() -> dict[str, str]:
     """Per-database `summary` from the registry (togo_mcp/data/resources/databases.yaml)."""
-    if str(REPO_ROOT) not in sys.path:
-        sys.path.insert(0, str(REPO_ROOT))
-    from togo_mcp.registry import load_registry
+    # Load registry.py by path, not `from togo_mcp.registry import ...`: importing
+    # through the package runs togo_mcp/__init__.py, which pulls in fastmcp, and
+    # the Catalog CI job installs only pyyaml. registry.py itself needs only yaml.
+    import importlib.util
 
-    return {k: d["summary"] for k, d in load_registry()["databases"].items()}
+    spec = importlib.util.spec_from_file_location(
+        "_togomcp_registry_standalone", REPO_ROOT / "togo_mcp" / "registry.py"
+    )
+    registry = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(registry)
+    return {k: d["summary"] for k, d in registry.load_registry()["databases"].items()}
 
 
 def load_records(mie_dir: Path = MIE_DIR) -> list[dict]:
