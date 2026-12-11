@@ -27,7 +27,7 @@ Fake or unverified examples are worse than missing ones: they train the downstre
 | Asset                      | Path                                       | Tool to use            |
 |----------------------------|--------------------------------------------|------------------------|
 | Existing MIE files         | `./togo_mcp/data/mie/<db>.yaml`            | Read / Write / Edit    |
-| Endpoint registry          | `./togo_mcp/data/resources/endpoints.csv`  | Read / Edit            |
+| Database registry          | `./togo_mcp/data/resources/databases.yaml` | Read / Edit            |
 
 Phase 2 (live discovery) is the canonical source of truth for the schema and example queries — never let prior assumptions override what the endpoint actually exposes.
 
@@ -35,21 +35,22 @@ The MCP tools `get_MIE_file` and `save_MIE_file` are **not** used in this enviro
 
 ## Workflow
 
-### Phase 0 — Register the endpoint (skip if already in `endpoints.csv`)
+### Phase 0 — Register the database (skip if already in `databases.yaml`)
 
-Before discovery, the target database must exist as a row in `./togo_mcp/data/resources/endpoints.csv`. The columns are `database,endpoint_url,endpoint_name,keyword_search_api`. If the user supplies only a dataset name, derive the rest from rdfportal.org.
+Before discovery, the target database must be an entry under `databases:` in `./togo_mcp/data/resources/databases.yaml`, the one hand-edited registry. `endpoints.csv`, the guide's endpoint table and the endpoint counts are GENERATED from it — never edit `endpoints.csv` by hand (`tests/test_registry_in_sync.py` fails if you do). If the user supplies only a dataset name, derive the rest from rdfportal.org.
 
-1. **Check the registry first.** Read `./togo_mcp/data/resources/endpoints.csv`. If `<db>` is already a row, skip Phase 0 entirely — registration is done.
+1. **Check the registry first.** Read `./togo_mcp/data/resources/databases.yaml`. If `<db>` is already a key under `databases:`, skip Phase 0 entirely — registration is done.
 
-2. **Look up the dataset on rdfportal.org.** Call `WebFetch` on `https://rdfportal.org/access_methods/sparql_endpoints/` with a prompt asking which endpoint provider lists `<db>` and what its canonical slug is. The page is nested bullet lists grouped by provider; canonical dataset slugs match the names already used in the CSV (e.g. `uniprot`, `chembl`, `pdb`).
+2. **Look up the dataset on rdfportal.org.** Call `WebFetch` on `https://rdfportal.org/access_methods/sparql_endpoints/` with a prompt asking which endpoint provider lists `<db>` and what its canonical slug is. The page is nested bullet lists grouped by provider; canonical dataset slugs match the keys already in the registry (e.g. `uniprot`, `chembl`, `pdb`).
 
-3. **Derive the row:**
-   - `database` — canonical slug from the page (lowercase; strip spaces, dots, dashes).
-   - `endpoint_url` — the parent provider's SPARQL URL (e.g. anything under "EBI" gets `https://rdfportal.org/ebi/sparql`).
-   - `endpoint_name` — the URL path component (e.g. `https://rdfportal.org/ebi/sparql` → `ebi`).
-   - `keyword_search_api` — **default to `sparql`**. Other valid values: a dedicated tool like `search_uniprot_entity`, an OLS4 path like `OLS4:searchClasses`, or `ncbi_esearch`. This requires human knowledge of which client tool fits — *tell the user the default and offer to override*. If unsure, leave as `sparql`; the user can edit later.
+3. **Derive the entry:**
+   - key — canonical slug from the page (lowercase; strip spaces, dots, dashes).
+   - `endpoint` — the endpoint group: the URL path component of the provider's SPARQL URL (e.g. `https://rdfportal.org/ebi/sparql` → `ebi`). It must be a key under `endpoints:`; if the provider is new, add it there too (`url`, optional `note`).
+   - `search` — **default to `sparql`**. Other valid values: a dedicated tool like `search_uniprot_entity`, an OLS4 path like `OLS4:searchClasses`, or `ncbi_esearch`. This requires human knowledge of which client tool fits — *tell the user the default and offer to override*. If unsure, leave as `sparql`; the user can edit later.
+   - `summary` — what the database holds, at most 70 characters, phrased to tell it apart from its neighbours (it is shown in the Usage Guide catalog and on the `database` parameter). Draft it now; revise after Phase 2 if discovery shows otherwise.
+   - `intro_page: false` only if the user says the database should not get a card on the intro page.
 
-4. **Append** the row to `endpoints.csv` with `Edit` (preserve trailing newline; do not reorder existing rows).
+4. **Add** the entry under `databases:` with `Edit` (do not reorder existing entries), then run `uv run python scripts/generate_registry_outputs.py` to regenerate `endpoints.csv` and the derived guide text. Until the MIE file exists it prints a "no MIE" warning but still writes everything (the MIE checker scripts in Phase 5 read `endpoints.csv`); its `--check` and the test suite fail until then — expected until Phase 6.
 
 5. **If the dataset isn't on the rdfportal.org page**, do **not** invent values. Tell the user, ask them for the SPARQL endpoint URL directly, then return to step 3 with their input.
 
@@ -60,7 +61,7 @@ After registration, proceed to Phase 1.
 Before touching the endpoint:
 
 1. `Read ./togo_mcp/data/mie/<db>.yaml` — is there an existing MIE? If yes, this is an update, not a fresh build. **Treat every claim in the existing file as a hint to verify, not a source of truth — including its graph list. Graphs get added upstream all the time, and a previously-correct graph list can be incomplete by the next snapshot.** Phase 2a is mandatory whether you're authoring or revising.
-2. Call `get_sparql_endpoints()` — confirm the endpoint URL is what you expect (it should already be in `endpoints.csv` after Phase 0).
+2. Call `get_sparql_endpoints()` — confirm the endpoint URL is what you expect (it should already be in the registry after Phase 0; a server started before the edit needs a restart).
 
 That's it. Phase 2 is where the real work happens. Local prior art — **the existing MIE under revision** — is optional context; **do not let it shape the MIE without re-verification against the live endpoint**.
 
