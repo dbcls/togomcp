@@ -13,6 +13,18 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+### Removed
+
+- **`riken_pmm` (RIKEN Plant Metabolomics MetaDatabase) is withdrawn for now.** Its only endpoint host,
+  `metabobank.riken.jp`, has not resolved in DNS since 2026-11-30, so every query to it failed, and the
+  maintainer has not said when it will be back. While it stayed listed, agents chose it for plant metabolomics
+  questions and spent a call on a guaranteed failure. A call with `database="riken_pmm"` now gets the
+  ordinary unknown-database error at once. The MIE file, its registry entry and the `metabobank` endpoint
+  group, the intro-page cards and the `pm:` usage-stats prefix were removed together. To restore it when the
+  host comes back, take `togo_mcp/data/mie/riken_pmm.yaml` and the `riken_pmm`/`metabobank` entries of
+  `databases.yaml` from `v2.37.0`, re-check the MIE against the live endpoint, and run
+  `scripts/generate_registry_outputs.py`.
+
 ## [2.37.0] - 2026-12-11
 
 MINOR: no tool or parameter added or removed, and no return shape changed. The `database` parameter description

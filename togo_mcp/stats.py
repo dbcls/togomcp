@@ -288,7 +288,7 @@ SIGNATURE_PREFIXES = {
     "nuc": "ddbj",              # http://ddbj.nig.ac.jp/ontologies/nucleotide/
     "insdc": "ddbj",
     "cello": "cellosaurus",     # https://purl.expasy.org/cellosaurus/rdf/ontology/
-    "pm": "riken_pmm",          # http://metadb.riken.jp/ontology/plantMetabolomics/0.1/
+    # "pm": "riken_pmm" — restore with riken_pmm.yaml (removed 2026-12 while its host is down)
     "mbgd": "mbgd",             # http://purl.jp/bio/11/mbgd#
 }
 

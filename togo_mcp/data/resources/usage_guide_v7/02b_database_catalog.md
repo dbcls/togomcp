@@ -1,6 +1,6 @@
 ## 📚 DATABASE CATALOG
 
-All 58 RDF databases. Pick by the KIND of data you need (not by entity name): find 1–3 candidates in the category index, check what each holds in the list below, then `get_MIE_file(database)` before any `run_sparql` — the MIE describes the database in full. The exact `database=` key is **bold**.
+All 57 RDF databases. Pick by the KIND of data you need (not by entity name): find 1–3 candidates in the category index, check what each holds in the list below, then `get_MIE_file(database)` before any `run_sparql` — the MIE describes the database in full. The exact `database=` key is **bold**.
 
 Quick hints: "MANE" → `ensembl` · "drug targets" → `chembl` · "clinical variants" → `clinvar` · "pathways" → `reactome` · "gnomAD" / "variants" → `togovar` · "orthologs" → `oma` · "expression" → `bgee` · "glycobiology" → `glycosmos` · "superconductor" → `supercon`.
 
@@ -9,7 +9,7 @@ Quick hints: "MANE" → `ensembl` · "drug targets" → `chembl` · "clinical va
 - **annotation** — `bh26microbes` `marpolbase` `pubtator` `uniprot`
 - **antimicrobial** — `amrportal`
 - **biological resource** — `rikenbrc_cell` `rikenbrc_dnabank` `rikenbrc_jcm` `rikenbrc_mouse` `rikenbrc_plant`
-- **compound** — `bmrb` `chebi` `chembl` `idsm` `lipidmaps` `lotus` `massbank` `pubchem` `riken_pmm` `swisslipids` `wikipathways`
+- **compound** — `bmrb` `chebi` `chembl` `idsm` `lipidmaps` `lotus` `massbank` `pubchem` `swisslipids` `wikipathways`
 - **disease** — `cellosaurus` `clinvar` `glycosmos` `gwascatalog` `medgen` `mesh` `mondo` `nando` `pubcasefinder` `rikenbrc_cell` `togovar`
 - **drug_target** — `chembl` `idsm`
 - **enzymology** — `brenda`
@@ -77,7 +77,6 @@ Quick hints: "MANE" → `ensembl` · "drug targets" → `chembl` · "clinical va
 - **pubtator** — text-mined gene/disease/variant mentions in PubMed
 - **reactome** — curated pathways and reactions
 - **rhea** — biochemical reactions with ChEBI participants, EC
-- **riken_pmm** — plant metabolomics study metadata
 - **rikenbrc_cell** — RIKEN BRC cell line catalogue
 - **rikenbrc_dnabank** — RIKEN BRC DNA material catalogue
 - **rikenbrc_jcm** — JCM microbial strain catalogue (current, at RIKEN BRC)
