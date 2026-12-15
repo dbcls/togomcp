@@ -13,6 +13,13 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+## [2.37.1] - 2026-12-15
+
+<!-- whatsnew: 2026-12-15 | <code>riken_pmm</code> (RIKEN Plant Metabolomics MetaDatabase) is withdrawn for now: its endpoint host has been unreachable since 2026-11-30. It will return when the host is back. -->
+
+PATCH: no tool, parameter or return shape changed. One database whose endpoint has been unreachable for over two
+weeks is withdrawn, so agents no longer spend calls on it; it can be restored unchanged when its host returns.
+
 ### Removed
 
 - **`riken_pmm` (RIKEN Plant Metabolomics MetaDatabase) is withdrawn for now.** Its only endpoint host,
@@ -24,6 +31,10 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
   host comes back, take `togo_mcp/data/mie/riken_pmm.yaml` and the `riken_pmm`/`metabobank` entries of
   `databases.yaml` from `v2.37.0`, re-check the MIE against the live endpoint, and run
   `scripts/generate_registry_outputs.py`.
+
+### Changed
+
+- Docker base image `astral/uv:python3.12-trixie-slim` updated to digest `aaa014c` (#331).
 
 ## [2.37.0] - 2026-12-11
 
@@ -4367,7 +4378,8 @@ their own file. No tool-surface change; the served MIE/guide content is correcte
 _MIE database onboarding and revisions land continuously and are summarised per
 release above; see git history for the full detail._
 
-[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.37.0...HEAD
+[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.37.1...HEAD
+[2.37.1]: https://github.com/dbcls/togomcp/compare/v2.37.0...v2.37.1
 [2.37.0]: https://github.com/dbcls/togomcp/compare/v2.36.4...v2.37.0
 [2.36.4]: https://github.com/dbcls/togomcp/compare/v2.36.3...v2.36.4
 [2.36.3]: https://github.com/dbcls/togomcp/compare/v2.36.2...v2.36.3
