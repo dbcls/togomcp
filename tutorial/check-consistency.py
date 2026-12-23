@@ -41,6 +41,8 @@ TARGETS = [
     "instructor/fallback/transcripts-en.md", "instructor/fallback/README.md",
     "instructor/fallback/README-en.md",
     "slides/togomcp-tutorial-ja.html", "slides/togomcp-tutorial-en.html",
+    # 番外編（実験研究者向けの手引き）。手書き HTML、PDF はここから build-primer.sh で生成
+    "primer/togomcp-primer-ja.html",
 ]
 
 # (ラベル, 正しい値の正規表現, 出てはいけない古い値の正規表現, 例外の文脈)
