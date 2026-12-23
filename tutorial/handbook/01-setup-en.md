@@ -14,32 +14,42 @@ None of the routes require a TogoMCP account or an API key (only if you use the 
 
 ## Route A: Claude custom connector (recommended)
 
-Works on **every plan** of Claude (Web / desktop / Cowork). The Free plan allows one custom connector; paid plans have no limit.
+Works on **every plan** of Claude (Web / desktop / Cowork / mobile). The Free plan allows one custom connector; paid plans have no limit. A connector added on the web also appears in the desktop app and in Claude Code under the same account.
 
 ### Steps
 
-1. Open Claude and go to **Settings → Customize → Connectors**
-2. **"+"** → **"Add custom connector"**
-3. Enter the MCP server URL:
+1. Open Claude and go to **Settings → Plugins**
+2. At the bottom of that page, click the link to **find and add more plugins** → the **Add** button → **Add custom connector**
+
+   It is easy to miss. In the older layout, with **Customize** in the sidebar, it is **Customize → Connectors → "+ Add" → "Add custom connector"**
+3. Enter the MCP server URL and click **Continue**:
 
    ```
    https://togomcp.rdfportal.org/mcp
    ```
 
-4. After adding it, click the **"+"** button in the chat screen, choose **Connectors**, and enable it for that conversation
+4. Check the name, and under **Sign-in method** choose **No sign-in** (TogoMCP has no accounts)
+5. Click **Add**. If the list then shows **Connect**, click that too
+6. In a conversation, click **"+"** at the lower left of the message box (or type "/"), go to **Plugins** (older layout: **Connectors**), and turn TogoMCP on
+
+> With **Settings → Capabilities → Connectors in new chats** at its default, "Only when a chat needs them", the tools are loaded as a question needs them.
 
 ### On a Team / Enterprise plan
 
 **An organization owner has to take one step first.** Individual members cannot add it themselves.
 
-1. The owner goes to **Organization settings → Connectors → Add**, hovers over **Custom**, chooses **Web**, and adds it for the whole organization
-2. After that, each member connects for themselves from **Customize → Connectors**
+1. The owner goes to **Organization settings → Connectors → Add**, hovers over **Custom**, chooses **Web**, enters the URL, clicks **Continue**, picks the sign-in method and clicks **Add** (this adds it for the whole organization)
+2. After that, each member finds TogoMCP, marked "Custom", under **Settings → Plugins** (older layout: Customize → Connectors) and clicks **Connect**
 
 <!-- workshop-only -->> 💡 **For workshop organizers:** if your participants are on Team/Enterprise accounts, **nobody will be able to connect unless this is done before the day.** Put it in the advance instructions without fail.<!-- /workshop-only --><!-- public-only -->> 💡 If your organization is on a Team/Enterprise plan, **you cannot add it yourself.** Ask your administrator.<!-- /public-only -->
 
+### Check the skill list (Claude on the web and desktop)
+
+Once connected, type "/" in the message box or open your skill list, and look for TogoMCP's skills, named like `togomcp:prism`. **If they are there, you are set.** If not (Free plan, skills turned off by your organization, …), TogoMCP's guidance does not reach the model from the first message, and a life-science question may be answered without TogoMCP. In that case upload the entry skill **`togomcp-start`** (a few minutes). Steps and reasons are in [Chapter 5](05-skills-workflows-en.md).
+
 ### If custom connectors are unavailable in your environment
 
-There is a way through a local bridge called `mcp-remote`. It is a community tool, not an official Anthropic procedure, but it works.
+Custom connectors work on every plan, so you will rarely need this. As a last resort, there is a way through a local bridge called `mcp-remote`. It is a community tool, not a procedure Anthropic documents (Anthropic's current help connects remote MCP servers as custom connectors). It needs Node.js.
 
 Add the following to `claude_desktop_config.json`:
 
@@ -86,8 +96,16 @@ If **`✔ Connected`** appears next to `togomcp`, you are done.
 | `✘ Failed to connect` | the URL is not being reached. Check the trailing `/mcp` |
 | `! Connected · tools fetch failed` | connected, but the tool list did not come back |
 | `! Needs authentication` | waiting on authentication (should not happen with TogoMCP) |
+| `⏸ Pending approval` | a server from a project's `.mcp.json` waiting for your approval |
+| `⊘ Disabled for this project` | turned off for this project; re-enable it with `/mcp` |
 
 Inside a Claude session, typing `/mcp` shows you the same state.
+
+### Skills and prompts
+
+Claude Code (v2.1.332 and later) picks up the skills TogoMCP serves. Type "/" or `/skills`; if names like `togomcp:prism` are listed, you can use them (you are asked to approve one the first time it loads). On Team/Enterprise they stay off until an admin turns them on (on by default from 2027-01-21). The prompt that starts recording for a paper is `/togomcp:record_for_paper` (Chapter 5).
+
+> If you added TogoMCP as a custom connector on claude.ai, Claude Code loads it too under the same account. Add it with `claude mcp add` as well and you may see TogoMCP twice. Either one is enough.
 
 ### Removing and inspecting
 
@@ -102,9 +120,10 @@ claude mcp remove togomcp --scope user   # remove within a specified scope
 1. **Typing `claude mcp add` inside a Claude session.** This is a command you type **in the terminal**. It will not work once you have typed `claude` and entered the session.
 2. **Dropping the trailing `/mcp` from the URL.** You get a 404.
 3. **Forgetting the scope.** The default `local` only works in that one directory. Most cases of "but it worked yesterday" are this.
-4. **Putting the config file in the wrong place.** Claude Code reads only `~/.claude.json` and `.mcp.json` at the project root. Files like `~/.claude/.mcp.json` are not read.
+4. **Putting the config file in the wrong place.** A server added with `claude mcp add` is written to `~/.claude.json` and to `.mcp.json` at the project root. Files like `~/.claude/.mcp.json` are not read.
+5. **An old Claude Code is found first.** If an old copy installed another way is still around, that one starts and the skills do not appear. If `which -a claude` lists more than one, check each with `claude --version` and remove the old one.
 
-> The above was confirmed on Claude Code v2.1.210 and later. `claude --version` tells you which version you have.
+> The above was confirmed on Claude Code v2.1.332 and later (2026-12). `claude --version` tells you which version you have.
 
 ---
 
@@ -122,13 +141,13 @@ Ask Claude this.
 What databases can you use from TogoMCP?
 ```
 
-**What you should see:** in about 10–20 seconds, a list of 47 databases (as of 2026-10-20) including UniProt, PDB, ChEMBL and TogoVar, organized by field.
+**What you should see:** in about 10–20 seconds, a list of 57 databases (as of 2026-12-21) including UniProt, PDB, ChEMBL and TogoVar, organized by field.
 
 **If it does not work:**
 
 | Symptom | What to check |
 |---|---|
-| It never mentions TogoMCP and answers in generalities | whether the connector is **enabled** for that conversation (on route A you have to select it from "+" in each conversation) |
+| It never mentions TogoMCP and answers in generalities | whether the connector is **enabled** for that conversation (on route A you have to select it from "+" in each conversation); if TogoMCP's skills are not in your skill list, whether you uploaded `togomcp-start` (above) |
 | It tells you it has no tools available | the URL, and the state shown by `claude mcp list` |
 | It tries to call a tool and fails | the network. Possibly a corporate proxy or VPN |
 
@@ -140,14 +159,21 @@ For details, go to [08. Troubleshooting](08-troubleshooting-en.md).
 
 ---
 
-## Note: using it from ChatGPT / Gemini
+## Note: using it from ChatGPT / Antigravity / Muse
 
 TogoMCP is not Claude-only. But each host has its quirks.
 
-- **ChatGPT:** Developer Mode (Web only, not supported on mobile). Pro has read/fetch only, but **that is enough**. Plus cannot use custom MCP connectors.
-  On **Pro**, add TogoMCP as a **plugin** from a web browser (the desktop app does not show this page): **Plugins** in the sidebar → **+** → Name `TogoMCP`, Connection **Server URL** `https://togomcp.rdfportal.org/mcp`, Authentication **No Auth** → tick the risk confirmation → **Create** → **Try in Chat**. **Do not register it from the “MCP” tab**: some tools are then not recognized or used.
-  ⚠️ **ChatGPT records the tool list once, when the connector is added, and never re-fetches it automatically.** Tools added later stay invisible. If it tells you a tool that should exist is not there, the app must be updated: on **Pro**, delete the plugin and create it again (there is no Refresh button); on **Business**, an admin recreates and republishes it; on **Enterprise/Edu**, an admin refreshes it under **Workspace settings → Apps → ⋯ → Action control → Refresh** and switches on the new tools. Note that **adding databases is not affected** (the database catalog is delivered at query time, so it is always current).
-- **Gemini / Antigravity:** specify it as `"serverUrl"` in `~/.gemini/config/mcp_config.json`. Note that TogoMCP is **Streamable HTTP, not SSE**.
+- **ChatGPT:** web only (no mobile). In the sidebar, **Plugins** (https://chatgpt.com/plugins) → **+** → **Add custom MCP server** → name it `TogoMCP`, put `https://togomcp.rdfportal.org/mcp` under **Connection**, choose **No authentication** → tick **I understand and want to continue** under the risk warning → **Create as a plugin** → review the discovered tools and click **Install**. In a chat, type **`@`** in the message box and choose TogoMCP (the choice applies to that message only, so choose it again when a follow-up needs new data). This route no longer needs Developer mode turned on first.
+  OpenAI's help (2026-12) states availability for **Business and Enterprise/Edu**. **On Plus and Pro it appears to vary by account**: check whether **Add custom MCP server** appears under Plugins → "+". On Business and Enterprise/Edu, creating one needs the "Create plugins with MCPs" permission. Every TogoMCP tool declares itself read-only, so you will not be asked to confirm write actions.
+  ⚠️ **ChatGPT keeps the tool list it saw when the plugin was created.** Tools added later stay invisible. If you are told a tool that should exist is missing, open TogoMCP at https://chatgpt.com/plugins and click **Refresh** (recreating it is no longer needed). On Enterprise/Edu workspaces that registered it as a legacy app, an admin refreshes it under **Admin Console → Plugins → Manage Legacy Apps → Enabled → ••• → Tool control → Refresh**. **Adding databases has no effect** on this (the database catalog is delivered at query time, so it is always current).
+- **Antigravity (formerly Gemini CLI):** the simplest is to run `agy mcp add --type http togomcp https://togomcp.rdfportal.org/mcp` in a terminal. By hand, put it in `~/.gemini/config/mcp_config.json` as `"serverUrl"` (not `httpUrl`; with the wrong key it silently fails to connect). In the Antigravity IDE, use **…** at the top of the agent side panel → **MCP Servers**. If you still use Gemini CLI through a paid or enterprise route, it goes in `~/.gemini/settings.json` as `"httpUrl"`. Note that TogoMCP is **Streamable HTTP, not SSE**.
+- **Muse (Meta):** the **Connectors** screen in Settings ("Available" / "Linked") lists only the connectors Meta provides and **has no field for a URL** (checked 2026-12-22). For TogoMCP, **ask** Muse in a chat to build a custom connector (the method Meta's help describes). In a new chat, ask:
+
+  ```
+  Create a custom connector to the MCP server https://togomcp.rdfportal.org/mcp. It is Streamable HTTP and needs no authentication. Save it so I can use it in future chats.
+  ```
+
+  Review the confirmation it shows and continue. If it asks for credentials, TogoMCP needs none (do not paste API keys into the chat). If it offers to save the connector as a skill, say yes so it is available in later chats. Muse runs in Meta's cloud, so it reaches the public TogoMCP server directly (connection confirmed this way on 2026-12-22). The custom connector it builds does **not** appear under "Linked" in Settings → Connectors; it has not gone missing, so do not build it again. **Meta does not review custom connectors.** On your first question, adding "read TogoMCP_Usage_Guide first" makes sure it starts right.
 
 ---
 

@@ -10,8 +10,11 @@
 | It worked yesterday but not today (Claude Code) | Scope. The default `--scope local` only takes effect in that directory. Re-add it with `--scope user` |
 | `claude mcp add` comes back with "no such command" | Are you typing it **inside** a Claude session? This is a command for **the terminal** |
 | A tool call fails | Network. Possibly a corporate proxy or a VPN |
-| ChatGPT says "there is no such tool" | The app's tool list is out of date — ChatGPT never re-fetches it. **Pro:** delete the plugin and create it again (there is no Refresh button). **Business:** an admin recreates and republishes it. **Enterprise/Edu:** an admin clicks **Refresh** under Action control and enables the new tools |
-| ChatGPT (Pro) ignores some TogoMCP tools | It was probably registered from the “MCP” tab. Delete it and add TogoMCP as a **plugin** instead: **Plugins** → **+** (web browser only) |
+| ChatGPT says "there is no such tool" | The plugin's tool list is out of date (ChatGPT never re-fetches it). Open TogoMCP at https://chatgpt.com/plugins and click **Refresh**. On Enterprise/Edu workspaces that registered it as a legacy app, an admin uses **Admin Console → Plugins → Manage Legacy Apps → Enabled → ••• → Tool control → Refresh**. Adding databases has no effect on this |
+| On Claude, life-science questions are answered without TogoMCP | Whether `togomcp:prism` and the like appear in the skill list ("/"). If not, upload the entry skill `togomcp-start` (→ [Chapter 5](05-skills-workflows-en.md)) |
+| You are asked to approve a skill again | That is expected. When TogoMCP fixes a skill its fingerprint (digest) changes, so clients that support the skills extension ask for approval again (→ [Chapter 5](05-skills-workflows-en.md)) |
+| **Record this investigation for a paper** is missing from the prompt menu | Disconnect and reconnect TogoMCP. Clients keep the prompt list from when they first connected |
+| ChatGPT does not use TogoMCP | Whether you typed **`@`** in the message box and chose TogoMCP. The choice applies to that message only, so choose it again when a follow-up needs new data |
 
 ---
 
@@ -126,6 +129,8 @@ Find evidence in the databases that contradicts this claim.
 The SPARQL endpoint is not responding. Can you answer the same question using only the REST-based tools?
 ```
 
+**An endpoint that stays down can be withdrawn for a while.** In December 2026, RIKEN's plant metabolomics database (`riken_pmm`) was withdrawn because its host had been unreachable for more than two weeks. Naming a withdrawn database returns an immediate "no such database" error; it comes back when its host does. Check the usage guide's catalog for the databases available now.
+
 ---
 
 <!-- workshop-only -->
@@ -158,7 +163,7 @@ The SPARQL endpoint is not responding. Can you answer the same question using on
 
 | Question | How to answer |
 |---|---|
-| "How many tokens does it use?" | When measured (2.25 and earlier), the usage guide **was re-read on every message** (once per round trip, no matter how many times tools are called). Since 2.27.0 how often it is called is up to the model. The core that arrives is 33,813 characters (2026-10-20, 2.27.0) ≒ 8,000–10,000 tokens (rough estimate); the detail sits in reference files fetched only when needed. It accumulates over a long conversation |
+| "How many tokens does it use?" | When measured (2.25 and earlier), the usage guide **was re-read on every message** (once per round trip, no matter how many times tools are called). Since 2.27.0 how often it is called is up to the model. The core that arrives is 27,657 characters (2026-12-21, 2.37.1) ≒ 6,500–8,000 tokens (rough estimate); the detail sits in reference files fetched only when needed. It accumulates over a long conversation |
 | "Does it work on the free plan?" | It does. On Free you get one custom connector |
 | "What about KEGG?" | Local stdio only. Because of the licence conditions for academic use (→ [appendix](99-appendix-local-install-en.md)) |
 | "Is my own data sent anywhere?" | The question text, and the query where needed, are passed to the server. Tell people not to paste sensitive data |

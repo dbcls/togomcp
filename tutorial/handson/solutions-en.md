@@ -105,7 +105,7 @@ If there are other candidates, explain why it is not one of those.
 
 **One more thing that runs against intuition.** You filtered on "pathogenic," yet the breakdown contains 32 *Uncertain significance* and one each of *Benign* and *Likely benign*. That is not a contradiction: some variants are pathogenic for one condition and of uncertain significance for another. rs421016 has 15 classification records, yet it is counted once each under P, LP, RF and US.
 
-The tool itself returns `statistics_caveats` ("do not compare the sum to `filtered`"). Read them — though their description of the unit still reflects the counting before the 10-09 reload (variant × condition record, variant × transcript). **What a count means can change silently on the database's side** — another Chapter 7 lesson.
+The tool itself returns `statistics_caveats` ("do not compare the sum to `filtered`"). Read them. Their description has been updated for the unit after the 10-09 reload ("the number of variants carrying that classification in at least one record"), and they say not to add P and LP. But that unit itself changed silently on 10-09. **What a count means can change silently on the database's side** — another Chapter 7 lesson.
 
 **(b2) HGVS does not come out — the place everyone gets stuck live**
 
@@ -119,7 +119,7 @@ What you get: `NM_000157.4:c.1448T>C` / `NP_000148.2:p.Leu483Pro`
 
 > 💡 **The old conventional name is L444P** (the old numbering, with the 39-residue signal peptide excluded). The literature mostly writes L444P, so keep it in mind as a bridge.
 
-⚠️ But the `include_transcripts` output is large — for rs421016 it comes back for 24 transcripts. Do the same thing on something BRCA1-sized (over 400) and your screen falls apart.
+⚠️ But the `include_transcripts` output is large — for rs421016 it comes back for 25 transcripts (2026-12-21). Do the same thing on something BRCA1-sized (over 400) and your screen falls apart.
 
 **(d) Enrichment in the Japanese population — the highlight of this exercise**
 
@@ -147,7 +147,7 @@ Take pathogenic + likely pathogenic and apply a ToMMo frequency ≥0.0005, and *
 >
 > That is exactly why Parkinson disease and dementia with Lewy bodies are sitting there on your screen. **A confident reassurance is inaccurate in this situation.**
 
-**One more trap (sharp of you if you caught it):** many of the pathogenic variants have `tgv_id: null`. They exist on the REST side, but they are not in the subset on TogoVar's SPARQL side. **Chase this through SPARQL and you will silently lose them.**
+**One more trap (sharp of you if you caught it):** many of the pathogenic variants have `tgv_id: null`. These used to be missing from TogoVar's SPARQL side, so chasing them through SPARQL silently lost them. Since the 2026-10 reload the SPARQL side holds nearly all of them, so **do not use `tgv_id` to judge whether a variant is in SPARQL** (the tool description says the same). A gap in a database can also close: the same lesson, the other way round.
 
 ---
 

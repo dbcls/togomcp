@@ -57,7 +57,7 @@ TogoMCP からどんなデータベースが使えるの？
 
 **講師メモ** ─ 8 秒で終わる安全なデモ。ガイドの表とライブの値は完全一致（ドリフトなし）。
 
-> ⚠️ **2026-10-14 時点では 47 データベース / 16 エンドポイント**（primary=20、ebi=6、ncbi=5、sib=4、単独が 12。8 月以降に追加されたのは Fanta.bio、WikiPathways、IDSM、PubCaseFinder、LIPID MAPS、SwissLipids、MarpolBase、試験運用の bh26microbes、10-09 の JoGo と TiSMeD）。この記録を投影する場合は「現在は 47」と口頭で補ってください。
+> ⚠️ **2026-10-14 時点では 47 データベース / 16 エンドポイント**（primary=20、ebi=6、ncbi=5、sib=4、単独が 12。8 月以降に追加されたのは Fanta.bio、WikiPathways、IDSM、PubCaseFinder、LIPID MAPS、SwissLipids、MarpolBase、試験運用の bh26microbes、10-09 の JoGo と TiSMeD）。**2026-12-21 時点では 57 データベース / 18 エンドポイント**（primary=22、ebi=6、sib=5、ncbi=5、rikenbrc=5、pdb=2、単独が 12。10-14 以降に追加されたのは BMRB、LOTUS、JCM、Cellosaurus、理研 BRC の 5 データベース、MBGD）。この記録を投影する場合は「現在は 57」と口頭で補ってください。
 
 ---
 
@@ -643,6 +643,8 @@ MeSH で 'Pancreatic Neoplasms' に対応するディスクリプタを特定し
 （21 CDH1 13,877 ／ 22 STAT3 13,470 ／ 23 IFNG 12,138 ／ 24 POTEF 11,989 ／ 25 HIF1A 11,760）
 
 **太字の CD8A・CD274・CD4 は、8 月の標本の表に無かった遺伝子**です。POTEF・CASP3・EGF は全件では上位 20 の外。MTOR 9 位・GAPDH 13 位は変わりません。
+
+> 📝 **2026-12-23 に同じ全件集計を出し直しました。** D010190 の論文は 245,930 件、TP53 は 33,252 件、INS は 15,785 件（17 位のまま）、POTEF は 12,117 件（24 位のまま）。上位 20 の顔ぶれは同じですが、KRAS 6 位・TNF 7 位、IL6 11 位・CD8A 12 位・MYC 13 位・GAPDH 14 位と入れ替わりました。上の表は 10-20 の記録として残しています。
 
 ### 対比まとめ
 

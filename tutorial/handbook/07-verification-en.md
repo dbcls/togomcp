@@ -64,7 +64,7 @@ When we looked into variants in TogoVar:
 
 ### (e) Misunderstanding what the metric measures
 
-**INS, GAPDH and POTEF** came out near the top of the sample as genes associated with pancreatic cancer (on all rows: INS 17th, GAPDH 13th, POTEF 24th). None of them is a driver of pancreatic cancer.
+**INS, GAPDH and POTEF** came out near the top of the sample as genes associated with pancreatic cancer (on all rows: INS 17th, GAPDH 14th, POTEF 24th; 2026-12-23). None of them is a driver of pancreatic cancer.
 
 - **INS** — organ-level co-occurrence, because the pancreas is an endocrine organ
 - **GAPDH** — a housekeeping gene, merely mentioned as an internal control in experiments
@@ -109,6 +109,8 @@ If that is too heavy, recount just the top few rows exactly and compare.
 ```
 
 This is how you detect the sampling bias of (b).
+
+> ⚠️ **Sometimes COUNT itself cannot be trusted.** If the graph named in a query's `FROM` differs from the graph wrapped in `GRAPH <...>`, that part matches nothing. Yet on RDF Portal's SPARQL server (Virtuoso), `ASK` answers "yes" and `COUNT(*)` returns 1 whatever the data. Since 2.35.0, TogoMCP detects this shape and puts a **`# WARNING — RESULT NOT TRUSTWORTHY`** line at the top of the result. Do not use the count or the rows of a result that carries this warning. Have the model fix the query and run it again.
 
 ### Step 3: Check one or two entries by eye in the source database
 

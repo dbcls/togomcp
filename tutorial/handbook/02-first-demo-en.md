@@ -81,6 +81,8 @@ In Demo 1, this was the order of operations.
 4. run_sparql("uniprot", "...")   ← build the SPARQL and run it
 ```
 
+> This book writes tools by their internal names (`run_sparql` and so on). Since 2.27.0, Claude's screen may show the same tools under readable display names: `run_sparql` as "Run SPARQL query", `get_MIE_file` as "Get database schema (MIE file)", `TogoMCP_Usage_Guide` as "TogoMCP Usage Guide".
+
 **Not magic. A procedure.**
 
 | Step | What it does | Why it is needed |
@@ -113,7 +115,7 @@ In Demo 1, this was the order of operations.
 
 This happened because the tool description at the time of measurement (2.25 and earlier) said "call this every turn, before any other tool." The design assumes that **nothing from the previous turn's work carries over**, and the guide itself says a new question starts again at the first check (GATE 0). Since 2.27.0 the description states facts rather than orders ("meant to be read once, before the other tools are used"), so **whether it is called every time is up to the model**.
 
-What arrives every time is the guide's **core, 33,813 characters** (2026-10-20, TogoMCP 2.27.0; five English markdown files plus the list of workflows, concatenated; a rough estimate of 8,000–10,000 tokens). Detail such as federated queries and the full troubleshooting table lives in six reference files that are fetched with `get_workflow` only when needed. The core grows with the database catalog each time a database is added (history: 44,570 characters in August 2026; 58,118 on 10-01 under 2.21, before the guide was split; 34,123 on 10-14 under 2.25.0). It stacks up as a conversation gets long, so if you care about your usage, keep it in mind.
+What arrives every time is the guide's **core, 27,657 characters** (2026-12-21, TogoMCP 2.37.1; five English markdown files plus the list of workflows, concatenated; a rough estimate of 6,500–8,000 tokens). Detail such as federated queries and the full troubleshooting table lives in six reference files that are fetched with `get_workflow` only when needed. The core grows with the database catalog each time a database is added (history: 44,570 characters in August 2026; 58,118 on 10-01 under 2.21, before the guide was split; 34,123 on 10-14 under 2.25.0; 33,813 on 10-20 under 2.27.0. In December, 2.37.0 cut the catalog to one line per database, so the core shrank even though there are now 57 databases). It stacks up as a conversation gets long, so if you care about your usage, keep it in mind.
 
 > 💡 If you have KEGG enabled in a local installation, the KEGG section is added and it grows further.
 

@@ -59,7 +59,7 @@ What databases can you use from TogoMCP?
 
 **Instructor note**: a safe demo that finishes in 8 seconds. The guide's table and the live values matched exactly (no drift).
 
-> ⚠️ **As of 2026-10-14 there are 47 databases / 16 endpoints** (primary=20, ebi=6, ncbi=5, sib=4, 12 on their own. Added since August: Fanta.bio, WikiPathways, IDSM, PubCaseFinder, LIPID MAPS, SwissLipids, MarpolBase, the trial bh26microbes, and JoGo and TiSMeD on 10-09). If you project this record, add out loud: "it is 47 now".
+> ⚠️ **As of 2026-10-14 there are 47 databases / 16 endpoints** (primary=20, ebi=6, ncbi=5, sib=4, 12 on their own. Added since August: Fanta.bio, WikiPathways, IDSM, PubCaseFinder, LIPID MAPS, SwissLipids, MarpolBase, the trial bh26microbes, and JoGo and TiSMeD on 10-09). **As of 2026-12-21: 57 databases / 18 endpoints** (primary=22, ebi=6, sib=5, ncbi=5, rikenbrc=5, pdb=2, 12 on their own. Added since 10-14: BMRB, LOTUS, JCM, Cellosaurus, five RIKEN BRC databases, and MBGD). If you project this record, add out loud: "it is 57 now".
 
 ---
 
@@ -647,6 +647,8 @@ The table below is **the top 20 genes of the sample, recounted over all rows**; 
 (21 CDH1 13,877 / 22 STAT3 13,470 / 23 IFNG 12,138 / 24 POTEF 11,989 / 25 HIF1A 11,760)
 
 **CD8A, CD274 and CD4 in bold are genes that were not in the August sample table.** POTEF, CASP3 and EGF fall outside the top 20 over all rows. MTOR (9th) and GAPDH (13th) do not change.
+
+> 📝 **The same all-rows count was redone on 2026-12-23.** D010190 papers: 245,930; TP53: 33,252; INS: 15,785 (still 17th); POTEF: 12,117 (still 24th). The same 20 genes make the top 20, but the order shifted: KRAS 6th, TNF 7th, IL6 11th, CD8A 12th, MYC 13th, GAPDH 14th. The table above is kept as the 10-20 record.
 
 ### Side-by-side summary
 
