@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>TogoMCP 入門 — 実験研究者のための手引き</title>
+<!--
+  チュートリアル番外編：バイオインフォマティクスに詳しくない実験研究者向けの紹介資料。
+  この HTML が原本。PDF は build-primer.sh で生成する（手で PDF を直さないこと）。
+  数値は本編（handbook/）の実測値から取り、日付を添える。check-consistency.py の対象。
+-->
+<style>
+  @page {
+    size: A4;
+    margin: 16mm 17mm 17mm 17mm;
+    @bottom-center { content: counter(page) " / " counter(pages); font-size: 8.5pt; color: #8a8f98; }
+    @bottom-right { content: "TogoMCP 入門 ／ 2026-12 版"; font-size: 8.5pt; color: #8a8f98; }
+  }
+  @page :first { @bottom-right { content: none; } }
+  :root {
+    --ink: #1f2430; --sub: #555c68; --line: #d9dde3; --accent: #1b6e8f;
+    --accent-bg: #eaf4f8; --warn: #a04a12; --warn-bg: #fdf2e9; --ok-bg: #eef6ee;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body {
+    font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", sans-serif;
+    color: var(--ink); font-size: 9.3pt; line-height: 1.58; margin: 0;
+  }
+  .page { break-after: auto; }
+  .newpage { break-before: page; }
+  h2, h3 { break-after: avoid; }
+  .example, .box, table, .steps > li { break-inside: avoid; }
+  h1 { font-size: 25pt; line-height: 1.3; margin: 0 0 4mm; letter-spacing: .02em; }
+  h2 {
+    font-size: 14.5pt; margin: 6mm 0 3.5mm; padding-bottom: 1.5mm;
+    border-bottom: 2px solid var(--accent); color: var(--accent);
+  }
+  h3 { font-size: 11pt; margin: 5mm 0 1.5mm; }
+  p { margin: 0 0 2.5mm; }
+  ul, ol { margin: 0 0 2.5mm; padding-left: 5.5mm; }
+  li { margin-bottom: 1mm; }
+  strong { font-weight: 700; }
+  code, .mono { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 8.8pt; }
+  .kicker { font-size: 10pt; color: var(--accent); font-weight: 700; letter-spacing: .08em; margin-bottom: 3mm; }
+  .lead { font-size: 11.5pt; color: var(--sub); margin-bottom: 6mm; }
+  .box { border: 1px solid var(--line); border-radius: 2.5mm; padding: 3.5mm 4.5mm; margin: 0 0 4mm; break-inside: avoid; }
+  .box.accent { background: var(--accent-bg); border-color: #bcdce8; }
+  .box.warn { background: var(--warn-bg); border-color: #f1d2b8; }
+  .box.ok { background: var(--ok-bg); border-color: #cfe5cf; }
+  .box h3:first-child { margin-top: 0; }
+  .box-title { font-weight: 700; margin-bottom: 1.5mm; }
+  .warn .box-title { color: var(--warn); }
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; margin-bottom: 5mm; }
+  .three .box { margin: 0; }
+  .num { font-size: 20pt; font-weight: 700; color: var(--accent); line-height: 1.2; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+  .two .box { margin: 0; }
+  .flow { display: flex; align-items: stretch; gap: 0; margin: 2mm 0 5mm; }
+  .flow .step { flex: 1; border: 1px solid var(--line); border-radius: 2mm; padding: 2.5mm 3mm; text-align: center; background: #fff; }
+  .flow .step b { display: block; font-size: 10.5pt; }
+  .flow .step span { font-size: 8.5pt; color: var(--sub); }
+  .flow .arrow { flex: 0 0 7mm; display: flex; align-items: center; justify-content: center; color: var(--accent); font-size: 13pt; }
+  .flow .step.hl { background: var(--accent-bg); border-color: #bcdce8; }
+  table { border-collapse: collapse; width: 100%; margin: 0 0 3mm; font-size: 9.2pt; break-inside: avoid; }
+  th, td { border-bottom: 1px solid var(--line); padding: 1.4mm 2mm; text-align: left; vertical-align: top; }
+  th { background: #f4f6f8; font-weight: 700; }
+  td.r, th.r { text-align: right; }
+  .prompt {
+    background: #f6f7f9; border-left: 3px solid var(--accent); padding: 2mm 3.5mm; margin: 1.5mm 0 2.5mm;
+    font-size: 9.6pt; white-space: pre-wrap; break-inside: avoid;
+  }
+  .example { border: 1px solid var(--line); border-radius: 2.5mm; padding: 3mm 4.5mm; margin-bottom: 3.5mm; break-inside: avoid; }
+  .example .tag { display: inline-block; font-size: 8pt; font-weight: 700; color: #fff; background: var(--accent); border-radius: 1mm; padding: 0 2mm; margin-right: 2mm; }
+  .example .title { font-weight: 700; font-size: 10.5pt; }
+  .example .got { margin: 1mm 0 1.5mm; }
+  .example .lesson { font-size: 9.2pt; color: var(--warn); }
+  .example .lesson::before { content: "気づき："; font-weight: 700; }
+  .small { font-size: 8.6pt; color: var(--sub); }
+  .steps { counter-reset: s; list-style: none; padding-left: 0; }
+  .steps > li { counter-increment: s; position: relative; padding-left: 9mm; margin-bottom: 2.2mm; }
+  .steps > li::before {
+    content: counter(s); position: absolute; left: 0; top: .2mm; width: 6mm; height: 6mm; border-radius: 50%;
+    background: var(--accent); color: #fff; font-weight: 700; font-size: 9pt; text-align: center; line-height: 6mm;
+  }
+  .url { font-family: "SF Mono", Menlo, Consolas, monospace; font-weight: 700; font-size: 10.5pt; background: #f6f7f9; padding: .5mm 2mm; border-radius: 1mm; }
+  .dbgrid { display: grid; grid-template-columns: 30mm 1fr; column-gap: 3mm; row-gap: 1mm; font-size: 9.2pt; margin-bottom: 3mm; }
+  .dbgrid div:nth-child(odd) { font-weight: 700; color: var(--accent); }
+  .cover-foot { margin-top: 6mm; font-size: 8.8pt; color: var(--sub); }
+  a { color: var(--accent); text-decoration: none; }
+</style>
+</head>
+<body>
+
+<!-- ========== 1. 表紙と要約 ========== -->
+<section class="page">
+  <div class="kicker">TogoMCP チュートリアル 番外編 ／ 実験研究者のための手引き</div>
+  <h1>聞けば、データベースを<br>調べてくれる AI の使い方</h1>
+  <p class="lead">TogoMCP を AI アシスタントに繋ぐと、UniProt・PDB・ChEMBL・PubMed などの生命科学データベースを、日本語の質問で引けるようになります。プログラミングは要りません。</p>
+
+  <div class="three">
+    <div class="box accent">
+      <div class="num">57</div>
+      <div>の生命科学データベースに、1 つの窓口から問い合わせられます（2026-12-21 時点）。</div>
+    </div>
+    <div class="box accent">
+      <div class="num">URL 1 つ</div>
+      <div>を AI アシスタントに登録するだけ。アカウント登録も API キーも要りません。</div>
+    </div>
+    <div class="box accent">
+      <div class="num">確かめる</div>
+      <div>習慣が要ります。AI の答えは、もっともらしい形で間違うことがあるからです。</div>
+    </div>
+  </div>
+
+  <h2>何が変わるのか</h2>
+  <p><strong>これまで：</strong>UniProt で遺伝子を検索し、別のタブで PDB を開き、ChEMBL で薬を調べ、結果を表計算ソフトに貼り合わせる。データベースごとに検索画面の作法が違い、ID の書き方も違います。</p>
+  <p><strong>TogoMCP を使うと：</strong>知りたいことを文章で書くと、AI がふさわしいデータベースを選び、問い合わせ文を組み立てて実行し、結果を表にまとめて返します。</p>
+
+  <div class="flow">
+    <div class="step"><b>あなた</b><span>日本語で質問する</span></div>
+    <div class="arrow">→</div>
+    <div class="step"><b>AI アシスタント</b><span>Claude・ChatGPT など</span></div>
+    <div class="arrow">→</div>
+    <div class="step hl"><b>TogoMCP</b><span>データベースへの窓口</span></div>
+    <div class="arrow">→</div>
+    <div class="step"><b>データベース</b><span>UniProt・PDB・ChEMBL…</span></div>
+  </div>
+
+  <p>大事なのは、AI が<strong>「覚えていること」から答えるのではなく、いま公開されているデータベースを引いて答える</strong>点です。ただし、AI がデータベースを引かずに答えてしまうこともあります。その見分け方は 5 ページにあります。</p>
+  <p class="small">「MCP（Model Context Protocol）」は、AI アシスタントに外部の道具を後付けするための共通規格です。TogoMCP はその道具の 1 つで、DBCLS（ライフサイエンス統合データベースセンター）が公開している RDF Portal を中心に、生命科学のデータベースへの問い合わせを AI に任せられるようにします。</p>
+
+  <h3>効果は測られています</h3>
+  <p>同じ問題セットを TogoMCP あり・なしで AI に解かせた比較では、<strong>効果量 Cohen's <i>d</i> = 1.82</strong>（<i>p</i> &lt; 0.001）でした（出典は最後のページ）。ただしこれはベンチマーク問題での測定で、あなたのテーマで同じ差が出る保証ではありません。</p>
+</section>
+
+<!-- ========== 2. 何が引けるか・実例 ========== -->
+<section class="page">
+  <h2>何が引けるか</h2>
+  <div class="dbgrid">
+    <div>タンパク質・構造</div><div>UniProt、PDB、BMRB、jPOST（プロテオーム）</div>
+    <div>遺伝子・変異</div><div>NCBI Gene、Ensembl、HGNC、TogoVar（日本人集団の頻度を含む）、ClinVar、GWAS Catalog</div>
+    <div>化合物・薬</div><div>ChEMBL、PubChem、ChEBI、MassBank、LOTUS（天然物）</div>
+    <div>反応・経路</div><div>Rhea、BRENDA、Reactome、WikiPathways</div>
+    <div>疾患・表現型</div><div>MONDO、MedGen、NANDO（日本の難病）、PubCaseFinder、HPO</div>
+    <div>文献</div><div>PubMed、PubTator（論文中の遺伝子・疾患の注釈）</div>
+    <div>バイオリソース</div><div>Cellosaurus（細胞株）、理研 BRC（マウス・細胞・DNA・植物）、JCM・NBRC（微生物株）、BacDive、MediaDive（培地）</div>
+    <div>用語・分類</div><div>GO、MeSH、UBERON、CL、NCBI Taxonomy ほか</div>
+  </div>
+  <p class="small">ほかにも糖鎖（GlyCosmos）、脂質（LIPID MAPS・SwissLipids）、発現（Bgee・TiSMeD）などがあります。最新の一覧は、繋いだあとで「どんなデータベースが使える？」と聞くのが確実です。</p>
+
+  <h2 >こんなふうに聞けます（実測例）</h2>
+  <p class="small" style="margin-bottom:3mm">下の質問文はそのまま貼り付けて試せます。結果はチュートリアル本編で実際に得たもので、日付はその測定日です。データベースは更新されるので、あなたが試すと数値が変わることがあります。</p>
+
+  <div class="example">
+    <span class="tag">基本情報</span><span class="title">自分の遺伝子のタンパク質を調べる</span>
+    <div class="prompt">ヒトのインスリン (INS) 遺伝子産物の UniProt エントリを教えて。機能と配列長も。</div>
+    <div class="got">→ UniProt <strong>P01308</strong>、配列長 <strong>110 aa</strong>、質量 11,981 Da、機能の記載つき（2026-12-23）。</div>
+    <div class="lesson">インスリンは 51 アミノ酸と習ったはずです。110 は翻訳直後の前駆体（プレプロインスリン）の長さ。データベースが「何を」指しているかを確かめる癖をつけましょう。</div>
+  </div>
+
+  <div class="example">
+    <span class="tag">ID 変換</span><span class="title">データベースごとに違う ID をそろえる</span>
+    <div class="prompt">その UniProt ID を Ensembl 遺伝子 ID と HGNC ID に変換して。変換できなかったものがあれば、それも明示して。</div>
+    <div class="got">→ Ensembl <strong>ENSG00000254647</strong>、HGNC <strong>HGNC:6081</strong>。発現解析で得た遺伝子リストの ID をそろえるときにも使えます。</div>
+    <div class="lesson">「変換できなかったものも明示して」を必ず添えてください。黙って件数が減るのがいちばん危険です。</div>
+  </div>
+
+  <div class="example">
+    <span class="tag">条件つき検索</span><span class="title">条件を満たす立体構造を並べる</span>
+    <div class="prompt">SARS-CoV-2 の main protease (3CL protease) の PDB 構造を、分解能の良い順に上位10件教えて。</div>
+    <div class="got">→ 最高分解能は <strong>9ZNL（1.16 Å）</strong>。該当する構造は全部で <strong>1,847 エントリ</strong>、うち X 線が 1,818（2026-12-23）。</div>
+    <div class="lesson">キーワード検索だけでは「分解能順」に並べられません。AI は途中でデータベースの構造説明を読み、問い合わせ文を書いて解決します。</div>
+  </div>
+</section>
+
+<!-- ========== 3. 実例の続き・はじめ方 ========== -->
+<section class="page">
+  <div class="example">
+    <span class="tag">データベース横断</span><span class="title">機能と薬をつなげる</span>
+    <div class="prompt">ライソゾーム内腔に局在する（GO:0043202）ヒトの酵素のうち、承認薬の標的になっているものを教えて。</div>
+    <div class="got">→ 候補 <strong>52 種</strong>のうち、承認薬の標的は <strong>GLA</strong>（ファブリー病のシャペロン薬ミガーラスタット）、<strong>GAA</strong>（ただし薬は 2 型糖尿病薬のミグリトールなど）、<strong>PDGFRB</strong>（キナーゼ阻害剤。ライソゾーム酵素ではない）の 3 つ（2026-12-23）。ゴーシェ病の原因酵素 GBA1 は候補に入っているのに、承認薬は 0 件でした。</div>
+    <div class="lesson">ゴーシェ病の薬は、原因酵素ではなく基質を作る側の酵素を狙うものや、酵素そのものを補うものです。「データベースで見つからない」は「事実でない」とは違います。</div>
+  </div>
+
+  <div class="example">
+    <span class="tag">変異</span><span class="title">日本人集団の変異頻度を調べる</span>
+    <div class="prompt">GBA1 の病原性バリアントは何件？ そのうち日本人集団で頻度が高いものは？</div>
+    <div class="got">→ TogoVar で、ClinVar の「病原性」「おそらく病原性」のバリアントは <strong>227 件</strong>（2026-10-14）。日本人コホートと国際的なコホートの頻度を並べて比べられます。</div>
+    <div class="lesson">病原性の分類は ClinVar への登録内容です。診断や臨床判断には使わないでください。</div>
+  </div>
+
+  <h2 >はじめ方（Claude の場合、5 分）</h2>
+  <p>Claude は Web・デスクトップ・モバイルの<strong>全プラン</strong>で使えます（Free プランはカスタムコネクタ 1 つまで）。TogoMCP のアカウントは要りません。</p>
+  <ol class="steps">
+    <li>Claude を開き、<strong>設定 → プラグイン</strong>へ。</li>
+    <li>ページの下にある<strong>「その他のプラグインを検索して追加」</strong>をクリック → <strong>「追加」</strong> → <strong>「カスタムコネクタを追加」</strong>。見つけにくい場所なので注意してください。<br><span class="small">（古い画面では カスタマイズ → コネクタ → 「+ 追加」→「カスタムコネクタを追加」）</span></li>
+    <li>URL に <span class="url">https://togomcp.rdfportal.org/mcp</span> を入れて<strong>「続行」</strong>。</li>
+    <li>サインイン方法は<strong>「サインインなし」</strong>を選んで<strong>「追加」</strong>。「接続」と出たらそれも押す。</li>
+    <li>会話の入力欄の<strong>「+」</strong> → <strong>プラグイン</strong>で TogoMCP をオンにする。</li>
+  </ol>
+  <div class="box">
+    <div class="box-title">繋がったかどうかの確かめ方</div>
+    新しいチャットで、試しにこう聞いてみてください。
+    <div class="prompt" style="background:#fff">TogoMCP を使って、ヒトのインスリンの UniProt ID を調べて。</div>
+    答えの途中に、TogoMCP の名前が入った<strong>折りたたみの表示</strong>（AI がデータベースを引いた記録）が出て、答えに <strong>P01308</strong> が入っていれば成功です。折りたたみが出ずに答えだけが返ってきたら、AI はデータベースを引かずに記憶で答えています。6 ページの「うまくいかないとき」を見てください。
+  </div>
+  <p class="small"><strong>所属機関が Claude の Team / Enterprise プランの場合</strong>は、自分では追加できません。管理者に、組織設定 → コネクタ で上の URL を追加してもらってください。<br>
+  <strong>ChatGPT・Antigravity・Muse</strong> でも使えます。手順は https://togomcp.rdfportal.org/ja の「セットアップ」にあります。</p>
+</section>
+
+<!-- ========== 4. 上手な聞き方 ========== -->
+<section class="page">
+  <h2>上手な聞き方</h2>
+  <p>AI はあいまいな質問にも流暢に答えます。そこが落とし穴です。<strong>質問に書かなかったことは、AI が黙って決めます。</strong>次の 5 つを書き添えるだけで、答えの質が大きく変わります。</p>
+
+  <table>
+    <tr><th style="width:34%">書き添えること</th><th>例</th><th style="width:30%">なぜ効くか</th></tr>
+    <tr><td><strong>1. 対象を ID や正式な用語で指定する</strong></td><td>「GO:0043202 が付いた」「MeSH の膵臓腫瘍（D010190）」</td><td>あいまいな全文検索ではなく、ID による正確な照合になる</td></tr>
+    <tr><td><strong>2. どのデータベースのどの項目か書かせる</strong></td><td>「典拠のデータベース名と項目名も示して」</td><td>AI がデータベースの構造を読みにいくきっかけになる</td></tr>
+    <tr><td><strong>3. 生物種と範囲を指定する</strong></td><td>「ヒトの」「レビュー済み（Swiss-Prot）に限って」</td><td>他の生物種や未検証のエントリが黙って混ざるのを防ぐ</td></tr>
+    <tr><td><strong>4. 件数と並べ方を数値で決める</strong></td><td>「上位 10 件」「分解能の良い順に」</td><td>「強い関連」のような言葉を、測れる量に置き換えさせる</td></tr>
+    <tr><td><strong>5. 件数を別の方法でも数えさせる</strong></td><td>「件数は COUNT でも裏取りして」</td><td>集計の誤りや偏ったサンプリングが表に出る</td></tr>
+  </table>
+
+  <h3>同じ言葉でも、定義で答えが変わる</h3>
+  <p>「ヒトのライソゾーム酵素のうち、承認薬の標的は？」とだけ聞くと、AI は「ライソゾーム酵素」の定義を自分で選び、しかも聞くたびに違う定義を選ぶことがあります。</p>
+  <table>
+    <tr><th>AI が選んだ定義</th><th class="r">候補</th><th>承認薬の標的</th></tr>
+    <tr><td>UniProt のキーワード「Lysosome」（ライソゾームに<strong>運ばれることがある</strong>）</td><td class="r">161</td><td>11 種。インスリン受容体（インスリン製剤 21 種）などが入り込む</td></tr>
+    <tr><td>GO の「ライソゾーム内腔」（GO:0043202）</td><td class="r">52</td><td>3 種（GLA・GAA・PDGFRB）</td></tr>
+  </table>
+  <p class="small">ヒトのレビュー済みで EC 番号を持つタンパク質。候補の数は 2026-12-23、承認薬の標的の数は 2026-10-20 の測定。</p>
+  <p>どちらも字面には合っていますが、あなたが知りたかったのはおそらく「<strong>ライソゾームの中で働く加水分解酵素</strong>」でしょう。<strong>意図を言葉にして質問に書く</strong>のが、いちばん確実な対策です。</p>
+
+  <div class="box accent">
+    <div class="box-title">そのまま使える型</div>
+    <div class="prompt" style="background:#fff;margin:0">【対象】を、【用語集】の【ID・用語】で特定した上で、
+【知りたい関係】に当てはまる【出力の単位】を、
+【件数】件、【並べ方】の順に、
+典拠のデータベース名と項目名を明示して表で出して。
+件数は COUNT でも裏取りして。</div>
+  </div>
+
+  <div class="two">
+    <div class="box ok">
+      <div class="box-title">向いていること</div>
+      <ul style="margin:0">
+        <li>自分の分野の外にある関連を拾う（仮説づくり）</li>
+        <li>ID を他のデータベースの ID に変換する</li>
+        <li>散らばった既知の情報を 1 つの表にまとめる</li>
+        <li>「この機能を持つが、まだ薬のないもの」のような横断的な絞り込み</li>
+      </ul>
+    </div>
+    <div class="box warn">
+      <div class="box-title">向いていないこと</div>
+      <ul style="margin:0">
+        <li><strong>臨床判断。</strong>絶対に使わないでください</li>
+        <li>「すべて」を保証する網羅的な解析（メタ解析の母集団づくりなど）</li>
+        <li>統計的な推論の設計。件数は返しますが、検定はあなたの仕事です</li>
+        <li>新しいデータを生むこと。既存のデータベースを引くだけです</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 5. 答えを確かめる ========== -->
+<section class="page">
+  <h2>答えを確かめる</h2>
+  <p>AI の失敗は、エラーとしてではなく<strong>もっともらしい答え</strong>として現れます。速く自信満々に間違うほうが、遅く失敗するより危険です。答えを実験ノートや論文に使う前に、次の 4 つを確かめてください。</p>
+
+  <ol class="steps">
+    <li><strong>データベースを本当に引いたか、ツールの記録を見る。</strong>Claude では回答の途中に出る折りたたみ（ツールの呼び出し）を開きます。記録が空、または検索を 1 回しただけなら、その答えは AI の記憶から来ている可能性があります。チュートリアルでは、あいまいな質問に 12 秒で流暢に答え、データベースを 1 度も引いていなかった例を実際に観察しています。</li>
+    <li><strong>使った問い合わせ文と件数を出させて、保存する。</strong>「実行したクエリをそのまま見せて」と頼めば出てきます。結果の表よりも、この問い合わせ文のほうが大事です。同じ文を後でもう一度実行できるからです。</li>
+    <li><strong>1〜2 件を、元のデータベースの Web ページで目で確かめる。</strong>たとえば UniProt なら https://www.uniprot.org/uniprotkb/P01308 のように、返ってきた ID のページを開きます。</li>
+    <li><strong>日付を記録する。</strong>データベースは更新されます。PubTator で膵臓がんの論文と共に現れる遺伝子の論文数は、2026 年 10 月から 12 月の 2 か月で 2〜4% 増え、順位の一部が入れ替わりました。</li>
+  </ol>
+
+  <h3>よくある落とし穴</h3>
+  <table>
+    <tr><th style="width:30%">落とし穴</th><th>実際の例</th></tr>
+    <tr><td><strong>指標が測っているものの取り違え</strong></td><td>膵臓がんの論文に一緒に出てくる遺伝子を数えると、ハウスキーピング遺伝子の GAPDH が全体の 14 位に入ります（2026-12-23）。実験の内部標準として Methods に書かれているだけです。論文数は「有名さ」を測っていて、「疾患への関わり」は測っていません。</td></tr>
+    <tr><td><strong>データベースの定義と自分の期待のずれ</strong></td><td>インスリンの配列長が 51 ではなく 110（前駆体の長さ）。</td></tr>
+    <tr><td><strong>「見つからない」を「存在しない」と読む</strong></td><td>GBA1 の承認薬が 0 件。薬は別の酵素や基質の側に登録されています。</td></tr>
+    <tr><td><strong>推測が断定に格上げされる</strong></td><td>AI が「〜のためと考えられる」と書いたことを、自分の文章で「〜のためである」と書き写さないでください。</td></tr>
+  </table>
+
+  <div class="box warn">
+    <div class="box-title">入力する情報に気をつける</div>
+    あなたの質問文は、使っている AI サービス（Anthropic・OpenAI など）に送られます。AI が組み立てた検索語や問い合わせ文は、TogoMCP を経由して公開のデータベースに送られます。<strong>未発表の配列や化合物の構造、患者に関わる情報</strong>を入力する前に、所属機関の方針を確認してください。
+  </div>
+
+  <div class="box accent">
+    <div class="box-title">論文やレポートに使うなら</div>
+    調査の<strong>始めに</strong>「この調査の結果は論文に使うので、問い合わせを記録しながら進めて。」と頼んでください。TogoMCP の query-provenance という手順が動き、結論ごとに問い合わせ文・実行日・件数を記録し、再実行で確かめ、方法欄の下書きまで作ります。引用は TogoMCP の論文（最後のページ）と、実際に使った個々のデータベースの両方を挙げてください。
+  </div>
+</section>
+
+<!-- ========== 6. もっと知るには ========== -->
+<section class="page">
+  <h2>もっと知るには</h2>
+  <table>
+    <tr><th style="width:34%">知りたいこと</th><th>どこを見るか</th></tr>
+    <tr><td>TogoMCP の紹介・ほかの AI での設定方法</td><td><span class="mono">https://togomcp.rdfportal.org/ja</span></td></tr>
+    <tr><td>チュートリアル本編（自習用）</td><td><span class="mono">https://togomcp.rdfportal.org/tutorial/ja</span><br><span class="small">しくみ、失敗例とその見分け方、検証と再現性の手順まで。この手引きの実測例は本編から取っています。</span></td></tr>
+    <tr><td>ソースコード・不具合の報告</td><td><span class="mono">https://github.com/dbcls/togomcp</span></td></tr>
+    <tr><td>RDF Portal（TogoMCP が引くデータの置き場所）</td><td><span class="mono">https://rdfportal.org/</span></td></tr>
+  </table>
+
+  <h3>うまくいかないとき</h3>
+  <table>
+    <tr><th style="width:34%">症状</th><th>まず試すこと</th></tr>
+    <tr><td>TogoMCP の話をせずに答えてくる</td><td>入力欄の「+」→ プラグインで TogoMCP がオンになっているか確かめる。質問に「TogoMCP で調べて」と添える。それでも使われないときは、TogoMCP を最初から使わせるための小さな設定ファイル（<code>togomcp-start</code>）を追加すると直ります。手順は本編第 5 章にあります。</td></tr>
+    <tr><td>「エンドポイントが応答しない」と言われる</td><td>データベース側の一時的な停止のことがあります。時間をおいて試してください。</td></tr>
+    <tr><td>答えの件数が前回と違う</td><td>データベースの更新が原因のことが多く、異常ではありません。実行日を記録しておけば説明できます。</td></tr>
+  </table>
+
+  <div class="box accent" style="margin-top:4mm">
+    <div class="box-title">最初の一歩</div>
+    繋いだら、まず自分がいちばんよく知っている遺伝子について聞いてみてください。答えのどこが正しく、どこが自分の知識とずれているかを判断できるのは、その分野を知っているあなただけです。<strong>AI に任せるのはデータベースを引く作業であって、判断ではありません。</strong>
+  </div>
+
+  <h3>引用するときは</h3>
+  <p class="small">Kinjo, A. R., Yamamoto, Y., Bustamante-Larriet, S., Labra-Gayo, J.-E., &amp; Fujisawa, T. (2026). TogoMCP: Natural Language Querying of Life-Science Knowledge Graphs via Schema-Guided LLMs and the Model Context Protocol. <i>Database</i> 2026:baag042. https://doi.org/10.1093/database/baag042<br>あわせて、実際に使った個々のデータベースも引用してください。<br>TogoMCP は DBCLS（ライフサイエンス統合データベースセンター）が開発・公開しています。この手引きの数値は、チュートリアル本編で実測したもので、それぞれの日付時点の値です（サーバ版 2.37.1）。</p>
+</section>
+
+</body>
+</html>

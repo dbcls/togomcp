@@ -79,6 +79,11 @@
 - 投影用スライド: [日本語](slides/togomcp-tutorial-ja.html) ／ [英語](slides/togomcp-tutorial-en.html)
 - 逐語の講師台本: [instructor/script-ja.md](instructor/script-ja.md)
 - **障害時の差し替え素材: [instructor/fallback/](instructor/fallback/)** ── ネットワーク障害は実際に起きます。省略しないでください
+## 番外編：実験研究者向けの手引き（PDF）
+
+**[primer/togomcp-primer-ja.pdf](primer/togomcp-primer-ja.pdf)**（A4・6 ページ）。バイオインフォマティクスに詳しくない実験研究者に配る紹介資料です。何ができるか（実測例 5 つ）、Claude での始め方、上手な聞き方、答えの確かめ方をまとめています。講習会の事前配布や、研究室で回覧する用途を想定しています。
+
+原本は [primer/togomcp-primer-ja.html](primer/togomcp-primer-ja.html) で、数値は本編の実測値から取っています。直したら `primer/build-primer.sh` で PDF を作り直してください（Chrome を使います）。`check-consistency.py` の対象に入っています。
 
 ---
 
