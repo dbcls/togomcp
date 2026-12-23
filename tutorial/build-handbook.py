@@ -127,19 +127,19 @@ PUBLIC_JA_CHAPTERS = [
 #   variant: "workshop" = 講習会向けブロックを残す / "public" = 外す
 DOCS = [
     (ROOT / "handbook" / "togomcp-handbook-ja.html",
-     "TogoMCP チュートリアル", "手順書 ／ 2026-10 版", CHAPTERS, "workshop", "", "ja"),
+     "TogoMCP チュートリアル", "手順書 ／ 2026-12 版", CHAPTERS, "workshop", "", "ja"),
     (ROOT / "instructor" / "fallback" / "fallback-ja.html",
-     "フォールバック素材", "講師用 ／ 採取 2026-08-21（2026-10-20 再測定の注記つき）", FALLBACK_CHAPTERS, "workshop",
+     "フォールバック素材", "講師用 ／ 採取 2026-08-21（2026-10-20・12-21 再測定の注記つき）", FALLBACK_CHAPTERS, "workshop",
      '<a class="lang" href="fallback-en.html">English</a>', "ja"),
     (ROOT / "instructor" / "fallback" / "fallback-en.html",
-     "Fallback material", "For instructors / recorded 2026-08-21 (with 2026-10-20 re-measurement notes)",
+     "Fallback material", "For instructors / recorded 2026-08-21 (with 2026-10-20 and 12-21 re-measurement notes)",
      FALLBACK_CHAPTERS_EN, "workshop",
      '<a class="lang" href="fallback-ja.html">日本語</a>', "en"),
     (SERVE_DIR / "tutorial-ja.html",
-     "TogoMCP チュートリアル", "自習用 ／ 2026-10 版", PUBLIC_JA_CHAPTERS, "public",
+     "TogoMCP チュートリアル", "自習用 ／ 2026-12 版", PUBLIC_JA_CHAPTERS, "public",
      '<a class="lang" href="/tutorial">English</a>', "ja"),
     (SERVE_DIR / "tutorial-en.html",
-     "TogoMCP Tutorial", "Self-study edition / 2026-10", CHAPTERS_EN, "public",
+     "TogoMCP Tutorial", "Self-study edition / 2026-12", CHAPTERS_EN, "public",
      '<a class="lang" href="/tutorial/ja">日本語</a>', "en"),
 ]
 

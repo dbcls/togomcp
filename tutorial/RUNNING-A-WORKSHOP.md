@@ -10,8 +10,8 @@
 
 | ファイル | 用途 |
 |---|---|
-| [`slides/togomcp-tutorial-ja.html`](slides/togomcp-tutorial-ja.html) | 投影用スライド・日本語（70 枚・単一 HTML） |
-| [`slides/togomcp-tutorial-en.html`](slides/togomcp-tutorial-en.html) | 投影用スライド・英語（70 枚・内容は日本語版と同一） |
+| [`slides/togomcp-tutorial-ja.html`](slides/togomcp-tutorial-ja.html) | 投影用スライド・日本語（71 枚・単一 HTML） |
+| [`slides/togomcp-tutorial-en.html`](slides/togomcp-tutorial-en.html) | 投影用スライド・英語（71 枚・内容は日本語版と同一） |
 | [`instructor/script-ja.md`](instructor/script-ja.md) | **逐語の講師台本**。プロンプト・時間配分・言い忘れ注意 |
 | [`instructor/fallback/`](instructor/fallback/) | **障害時の差し替え素材**（後述・省略不可） |
 | [`handbook/togomcp-handbook-ja.html`](handbook/togomcp-handbook-ja.html) | 受講者への配布物 |
@@ -108,6 +108,7 @@ M4 の失敗デモが中心で、そこだけは何があっても削らない�
 - [ ] 疎通確認（`get_sparql_endpoints` を 1 回走らせる）
 - [ ] **本番クエリを全部通しで実行し、時間を測る。** ここで落ちるものは本番でも落ちます
 - [ ] Team/Enterprise の参加者がいる場合、**組織側の設定が済んでいるか確認**（済んでいないと全員接続できません）
+- [ ] **事前案内で、接続後に入力欄で「/」を打ち `togomcp:…` のスキルが出るか確かめてもらう。出ない人には `togomcp-start.skill` のアップロードを頼む**（第 1 章・第 5 章）。しないと、TogoMCP を使わずに答えることがあり、M2 のデモが手元で再現しません
 - [ ] フォールバック素材が手元で開けるか確認
 - [ ] 画面共有でツール呼び出しログが**読めるサイズ**か確認
 - [ ] 会話履歴をクリアした新しいセッションを用意

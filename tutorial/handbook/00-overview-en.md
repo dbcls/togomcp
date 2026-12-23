@@ -60,7 +60,7 @@ What matters is the shift: **from what the AI "knows" to what it can "go and fet
 
 In one line:
 
-> **An MCP server that makes 47 life-science databases, centred on RDF Portal, queryable in natural language**
+> **An MCP server that makes 57 life-science databases, centred on RDF Portal, queryable in natural language**
 
 | Field | Databases |
 |---|---|

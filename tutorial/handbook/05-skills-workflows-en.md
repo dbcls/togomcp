@@ -21,11 +21,7 @@ Think of a skill as what saves you from writing out by hand, every single time, 
 
 The TogoMCP server provides the following skills (it calls them *workflows*).
 
-> **Where to get them:** nowhere — they come with the connection. Any client connected to TogoMCP (Claude, ChatGPT, Gemini, …) can use them with no installation. The Usage Guide lists them, and the model fetches the one it needs with the `get_workflow` tool. The copy on the server is always the current one, so a fix reaches you without doing anything.
->
-> A local copy is optional. If you use Claude Code and want a skill to trigger on its own, the source is at https://github.com/dbcls/togomcp (under `togo_mcp/data/skills/public/`): put the skill's directory in `~/.claude/skills/<name>/`. If a local copy and the server's copy ever differ, the server's copy wins.
->
-> ChatGPT note: ChatGPT keeps the tool list it saw when the connector was added. If `get_workflow` is missing from it, the connector needs refreshing (see Chapter 1).
+> **Where to get them:** nowhere — they come with the connection. Any client connected to TogoMCP (Claude, ChatGPT, Gemini, …) can use them with no installation. The copy on the server is always the current one, so a fix reaches you without doing anything. How they reach the model depends on the client (see "How skills reach your client" later in this chapter). **Only Claude users whose skill list does not show them need one step.**
 
 ### research-article-analysis — verify a paper's claims against databases
 
@@ -101,7 +97,7 @@ I will use the results of this investigation in a paper, so record the queries a
 (then ask your question as usual)
 ```
 
-Choosing **Record this investigation for a paper** (`record_for_paper`) from your client's prompt menu does the same. Claude Desktop does not pass the server's guidance to the model, so **this skill does not start there unless you ask**: add the sentence above, or use the prompt. If the prompt is not in the menu, disconnect and reconnect TogoMCP (clients keep the prompt list from when they first connected).
+Choosing **Record this investigation for a paper** (`record_for_paper`) from your client's prompt menu does the same (in Claude Code: `/togomcp:record_for_paper`). Where TogoMCP's skills are not in the skill list, the server's guidance does not reach the model at first, so **this skill does not start unless you ask**: add the sentence above, or use the prompt. If the prompt is not in the menu, disconnect and reconnect TogoMCP (clients keep the prompt list from when they first connected).
 
 **Readers can re-run the ledger themselves.** The re-run script sends the SPARQL straight to the endpoints, not through TogoMCP, so it keeps working if TogoMCP changes or goes away.
 
@@ -109,7 +105,53 @@ Choosing **Record this investigation for a paper** (`record_for_paper`) from you
 uv run https://raw.githubusercontent.com/dbcls/togomcp/v2.29.0/scripts/togomcp_reproduce.py ledger.yaml
 ```
 
+If your client loaded this skill through the skills extension (below), it may ask you to confirm before running the script. That is expected: the skill includes code and suggests running it, and clients are asked to put such skills behind an approval step.
+
 > This is not PRISM's "provenance ledger". PRISM's is a per-member evidence table for one intersection. **The two combine**: "Use PRISM to find …, and record the queries with query-provenance."
+
+---
+
+## How skills reach your client
+
+The four skills are **the same files** on every route. What differs is when the model learns they exist.
+
+| Route | Clients | When the model learns about the skills |
+|---|---|---|
+| **The `get_workflow` tool** | Everything that connects to TogoMCP | When it reads the Usage Guide (the guide lists them) |
+| **MCP's skills extension** | Clients that support it (Claude Code, Claude on Pro and above, …) | On connection; they appear in the skill list as e.g. `togomcp:prism` |
+| **A skill you upload yourself** | Claude, where the extension route is not available | From the first message |
+
+The **skills extension** is how an MCP server hands out skills separately from its tools (supported since TogoMCP 2.34.0, November 2026). In a client that supports it, the four skills appear in its own skill list and start on their own when a question fits. In Claude Code, as of 2026-12, connecting to TogoMCP is enough for them to appear there; a local copy is no longer needed.
+
+The list also has one more, small skill: **`togomcp-start`**. It holds no analysis. It only says: use TogoMCP for life-science questions, and read the Usage Guide first.
+
+> 📖 **About skill approval:** a client that supports the skills extension remembers which version of a skill you approved by a fingerprint (digest) computed from its contents. When TogoMCP fixes a skill, the fingerprint changes, so **you may be asked to approve the skill again.** That is expected.
+
+### Claude (web, desktop): upload `togomcp-start` if the skills are not listed
+
+Claude on the web, desktop and mobile now loads skills served by a connector too (Pro and above, per Anthropic's docs). There are conditions: they are **not** loaded on the Free plan, in the layout where the message box offers a choice between Chat and Cowork, in Team/Enterprise organizations that have skills turned off, or with most "Auto" model selections. A new skill can also take up to a day to appear.
+
+**How to check:** type "/" in the message box, or open your skill list, and look for names like `togomcp:prism`.
+
+- **They are there** → nothing to do
+- **They are not** → upload `togomcp-start` as below. Where the skills are not listed, the server's guidance does not reach the model until a TogoMCP tool has been loaded once, so **a life-science question may be answered without TogoMCP at all** (seen on Claude Desktop in 2026-11). A skill you upload yourself has its description reach the model from the first message
+
+**To upload:**
+
+1. First, turn on **Create and edit files (code execution)** under Settings → Capabilities (skills need it; on Team/Enterprise an organization admin turns it on)
+2. Open https://github.com/dbcls/togomcp/releases/latest and download the attached **`togomcp-start.skill`** (it is a zip file)
+3. Upload it. Where depends on the layout
+   - Newer layout, with **Plugins** in the sidebar: **Plugins → Add → Upload plugin**
+   - Layout with **Customize** in the sidebar: **Customize → Skills → "+" → Create skill → Upload a skill**
+   - If `.skill` is not accepted, rename the file to `.zip` and upload that
+
+From then on, life-science questions go to TogoMCP and the Usage Guide is read first. The four workflows still come from the server, so they stay current. An uploaded skill belongs to your account, so it also appears in Claude Code under the same account.
+
+> The same page also has `.skill` files for the four workflows. **`togomcp-start` alone is usually enough** (the workflows are fetched from the server). Uploading the workflows too makes them more likely to start on their own when a question fits, but an uploaded copy is frozen and fixes made on the server no longer reach it; re-upload them after each TogoMCP update if you do.
+
+### A note on ChatGPT
+
+As of 2026-12 ChatGPT does not support MCP's skills extension, so the skills are used through `get_workflow`. ChatGPT keeps the tool list it saw when the connector was added. If `get_workflow` is missing from it, use **Refresh** on the plugin to fetch it again (see Chapter 1).
 
 ---
 
@@ -119,7 +161,7 @@ uv run https://raw.githubusercontent.com/dbcls/togomcp/v2.29.0/scripts/togomcp_r
 
 - Live, we will **run exactly one of them to completion** (`research-article-analysis` is recommended — the input is a single paper, which is easy to follow, and the output is a "verification result per claim" table, which is easy to read)
 - For the rest, **complete outputs produced in advance** are handed out as materials
-- If you want to try them, install them yourself from the GitHub repository above<!-- /workshop-only --><!-- public-only -->## To try them
+- Anyone who wants to try them can just ask the connected TogoMCP (Claude users whose skill list does not show them: upload `togomcp-start` first)<!-- /workshop-only --><!-- public-only -->## To try them
 
 You do not need to install anything: just ask, naming the skill if you want to be sure it is used (for example, "Use the research-article-analysis workflow to …"). `disease-analysis` also uses the OLS4 and PubMed MCP servers (Chapter 1), so connect those for it. **If you are trying one first, we recommend `research-article-analysis`** — the input is a single paper, which is easy to follow, and the output is a "verification result per claim" table, which makes it easy to read what happened.
 

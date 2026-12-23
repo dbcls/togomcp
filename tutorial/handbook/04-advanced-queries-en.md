@@ -19,7 +19,7 @@ Give me the top 10 PDB structures of the SARS-CoV-2 main protease
 
 ### What to watch for is that it hits a wall partway through
 
-`search_pdb_entity` runs first. The result: **thousands of hits, ordered by relevance (not by resolution)**. The hit count depends on the search words (3,710 for "SARS-CoV-2 main protease" on 2026-10-20).
+`search_pdb_entity` runs first. The result: **thousands of hits, ordered by relevance (not by resolution)**. The hit count depends on the search words (4,201 for "SARS-CoV-2 main protease" on 2026-10-20).
 
 **This search tool cannot answer the question.** Producing "the top 10 by best resolution" requires sorting on resolution, a numeric field, and that is a job for SPARQL, not for a search API.
 
@@ -366,13 +366,13 @@ The value on the sample (1,581) and the strict value (32,597) are **off by about
 
 The sample is 20,000 out of 236,144 = **8.47%**. Under a uniform sample the full-set value should be **11.81×** the sample value. The measured ratios ran **14.97× to 32.33×**, all 20 genes exceeded the expected value, and the spread between genes was **2.2×**.
 
-As a result, **the ranking actually changed** (from here on, the results are from the 369 s run; ranks on all rows are corrected to the full top list recomputed on 2026-10-20).
+As a result, **the ranking actually changed** (from here on, the results are from the 369 s run; ranks on all rows are corrected to the full top list recomputed on 2026-12-23).
 
 | Gene | Rank on the sample | Rank on all rows | |
 |---|---:|---:|---|
 | **MTOR** | 20th | **9th** | ← up 11 places |
 | **INS** | 6th | **17th** | ← down 11 places |
-| IL6 | 17th | 12th | |
+| IL6 | 17th | 11th | |
 | EGF | 13th | outside (26th or lower) | |
 
 > **Had the cross-check not been demanded, a table with the wrong ranking would have gone straight through.** Not just the absolute numbers — the ordering itself could not be trusted.
@@ -385,9 +385,11 @@ Note that trying to count all 20 genes strictly in a single query **timed out at
 
 > 📝 **On the 2026-10-20 re-runs this error did not occur.** Sonnet (63 s) and Haiku (151 s) applied no inner `LIMIT`, counted all rows from the start, and did not time out. Whether a run samples depends on the model and the run. **That some runs avoid it is no reason to skip the cross-check**: without it you cannot tell which run you got.
 >
-> The top 20 recomputed on all rows (2026-10-20) includes **CD8A (14th), CD274 (PD-L1, 18th) and CD4 (20th)**, which were missing from August's "sample top 20, recounted in full" table.
+> The top 20 recomputed on all rows (2026-12-23) includes **CD8A (12th), CD274 (PD-L1, 18th) and CD4 (20th)**, which were missing from August's "sample top 20, recounted in full" table.
 >
-> TP53 32,597 / AKT1 31,314 / EGFR 24,044 / TGFB1 21,785 / VEGFA 21,011 / TNF 20,199 / KRAS 20,109 / NFKB1 18,370 / MTOR 17,748 / ERBB2 17,375 / MYC 16,765 / IL6 16,763 / GAPDH 16,581 / CD8A 16,416 / CTNNB1 16,310 / MAPK1 15,751 / INS 15,517 / CD274 14,766 / BCL2 14,534 / CD4 13,923
+> TP53 33,252 / AKT1 32,039 / EGFR 24,506 / TGFB1 22,275 / VEGFA 21,370 / KRAS 20,840 / TNF 20,636 / NFKB1 18,840 / MTOR 18,172 / ERBB2 17,708 / IL6 17,166 / CD8A 17,093 / MYC 17,092 / GAPDH 16,802 / CTNNB1 16,668 / MAPK1 16,094 / INS 15,785 / CD274 15,327 / BCL2 14,754 / CD4 14,306
+>
+> On 2026-10-20 there were 236,144 papers annotated with D010190 and 32,597 with TP53. On 12-23 there were 245,930 and 33,252: every gene grew by 2–4% in two months. The same 20 genes make the top 20, but KRAS and TNF, and IL6, CD8A, MYC and GAPDH, swapped places. **The finer ranking moves month to month.**
 
 ---
 
@@ -398,7 +400,7 @@ Do not stop here. **The specified version's answer has clear flaws too.**
 **(a) Things that are not biological have crept into the top ranks**
 
 - **INS (insulin), 6th on the sample, 17th in full** — co-occurrence via the organ, the pancreas. Insulin turning up in pancreatic cancer papers is a matter of course, not a causal relationship
-- **GAPDH, 16th on the sample, 13th in full** — it appears in the Methods section of a great many papers simply because it has served for years as a housekeeping gene used as an internal control
+- **GAPDH, 16th on the sample, 14th in full** — it appears in the Methods section of a great many papers simply because it has served for years as a housekeeping gene used as an internal control
 - **POTEF, 14th on the sample, 24th in full (outside the top 20)** — a primate-specific chimeric gene formed by the fusion of an actin retrogene (UniProt A5A3E0 even names it "Chimeric POTE-actin protein"). Its C-terminal region is highly similar to ACTB, and in mass spectrometry **some peptides assigned to ACTB are reported to be shared with POTEF/POTEE/POTEI/POTEJ**
   - ⚠️ **But whether that is "the reason it lands at 14th in pancreatic cancer papers" has not been confirmed.** All we have is a suspicion of identification ambiguity from sequence similarity. **Do not promote a guess into an assertion** — do not do here the very thing this tutorial warns against in Chapter 7
 
