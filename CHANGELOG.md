@@ -13,6 +13,13 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+### Added
+- **`chebi` MIE: how to enumerate a class by curation tier.** ChEBI's `monoterpenoid` class holds synthetic drugs
+  with no terpene origin (cariporide, reparixin, mabuprofen, avasimibe, pyrinoline), so counting or listing a
+  terpenoid class returned them as if they were natural products. The new example `enum_curated_subclass` keeps
+  only entries checked by the ChEBI team (`3_STAR`: 314 of 1,254 members), which excludes all five. Reported
+  upstream in ebi-chebi/ChEBI#4651.
+
 ## [2.38.0] - 2026-12-26
 
 <!-- whatsnew: 2026-12-26 | The <code>research-article-analysis</code> workflow is rewritten (2.0): it tests the premises a paper's conclusion depends on, with procedures for biochemistry, gene/variant–disease and drug–target claims, and writes each criterion before the query. -->
