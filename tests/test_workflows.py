@@ -544,3 +544,15 @@ class TestSkillsExtension:
         # Only where skills/* exist: a handshake client is not told about methods
         # it cannot call (it still reads the skill:// resources).
         assert advertised == (mode == "auto"), caps
+
+    def test_no_standing_streams_are_offered(self) -> None:
+        # Nothing changes while the server runs, so no client should be invited to
+        # keep a `subscriptions/listen` stream open waiting for a change. That method
+        # is 2026-07-28 only; the handshake result says listChanged regardless.
+        async def calls(client):
+            return client.server_capabilities.model_dump(mode="json", by_alias=True)
+
+        caps = _run_sep(calls)
+        for kind in ("tools", "prompts", "resources"):
+            assert not caps[kind].get("listChanged"), (kind, caps)
+        assert not caps["resources"].get("subscribe"), caps

@@ -13,6 +13,53 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+## [2.38.0] - 2026-12-26
+
+<!-- whatsnew: 2026-12-26 | The <code>research-article-analysis</code> workflow is rewritten (2.0): it tests the premises a paper's conclusion depends on, with procedures for biochemistry, gene/variant–disease and drug–target claims, and writes each criterion before the query. -->
+
+MINOR: no tool, parameter or return shape changed. The paper-checking workflow now covers gene/variant-disease and
+drug-target claims, which it had no procedure for. Hosts that install skills over MCP will ask users to re-approve
+`research-article-analysis`, because its content changed.
+
+### Fixed
+- **`fastmcp` pinned at 4.2.11, with an explicit `uncalled-for>=0.7.0` floor.** `uv.lock` still held fastmcp
+  4.2.0, whose `Client` has no `list_skills`/`get_skill`/`read_skill` — so the 16 skills-over-MCP tests failed
+  locally and looked like a FastMCP gap rather than a stale lock (they fail on an unmodified tree too, which is
+  what made the wrong diagnosis stick). Those client methods exist from 4.2.1. Upgrading fastmcp alone then
+  broke collection in every module: fastmcp 4.2.11's `server/sessions.py` imports `uncalled_for.Provider` while
+  declaring only `uncalled-for>=0.6.1`, and 0.6.1 has no `Provider`, so a fresh resolve dies at import. Hence the
+  floor here rather than in the lock alone.
+- **`mcp` raised from 2.3.0 to 2.4.1, with an explicit `mcp>=2.4.0` floor.** The same kind of mismatch: fastmcp
+  4.2.11's HTTP client passes `max_sse_event_size`, which mcp has only from 2.4.0, while fastmcp declares
+  `mcp>=2.3.0`. On 2.3.0 no `Client(<url>)` could connect, so `scripts/probe_skills.py` failed against every
+  server, production included. The served side was not affected, and the suite stayed green because every client
+  test connected in memory; `tests/test_http_client.py` now connects over real HTTP.
+- **Two capabilities that the new versions would have advertised are held back**, so that clients see what 2.37.1
+  sends. mcp 2.4 includes `capabilities.extensions` in the `initialize` result, which told handshake clients about
+  `skills/*` methods that answer only on 2026-07-28. FastMCP now offers `subscriptions/listen` and `listChanged`
+  by default, which invites clients to hold open a stream that would never carry an event here.
+- **The descriptions of `togoid_getAllDataset` and `togoid_getAllRelation` arrive whole.** The older fastmcp cut
+  them at the first indented list, so the common conversion routes and the when-to-use notes never reached a model.
+
+### Changed
+- **`research-article-analysis` workflow 2.0.** The workflow was built around five databases (ChEBI, Rhea,
+  Reactome, UniProt, GO) and required at least two queries on each that applied, whatever the paper argued, so
+  gene-disease and drug-target papers had no procedure. It now works by **claim type**: pick the 3-7 premises the
+  conclusion depends on, write down what would support or contradict each one *before* querying, then judge.
+  Biochemistry, gene/variant-disease and drug-target have worked-out types; anything else follows a general
+  procedure. It also asks where a supporting record came from, because one curated from the paper under
+  review confirms nothing. The 1-10 scores and the completeness score are gone. It also checks that the
+  names a paper uses can exist (a trial paper's abstract gave a position past the end of the coding sequence).
+- **The workflow no longer carries its own SPARQL.** It points at named examples in the MIE files, which are
+  re-run weekly. The embedded copies had gone wrong: cholate was given the ID of the hydrogen ion
+  (`CHEBI:15378`, should be `CHEBI:29747`), the reference file's ChEBI query returned 0 rows, and the advice for
+  a slow UniProt query blamed the wrong triple. `references/research_article_analysis.md` is replaced by
+  `references/claim-types.md` and `references/report.md`. `tests/test_skill_mie_refs.py` fails if a skill names
+  an MIE example that does not exist.
+- **Tutorial chapter 5 (EN + JA) describes the 2.0 workflow**: premises rather than claims, a procedure per claim
+  type, the criterion written first, the five verdicts, and what the check does not cover. The slides and the
+  instructor script no longer show the old five-database chain either.
+
 ## [2.37.1] - 2026-12-15
 
 <!-- whatsnew: 2026-12-15 | <code>riken_pmm</code> (RIKEN Plant Metabolomics MetaDatabase) is withdrawn for now: its endpoint host has been unreachable since 2026-11-30. It will return when the host is back. -->
@@ -4378,7 +4425,8 @@ their own file. No tool-surface change; the served MIE/guide content is correcte
 _MIE database onboarding and revisions land continuously and are summarised per
 release above; see git history for the full detail._
 
-[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.37.1...HEAD
+[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.38.0...HEAD
+[2.38.0]: https://github.com/dbcls/togomcp/compare/v2.37.1...v2.38.0
 [2.37.1]: https://github.com/dbcls/togomcp/compare/v2.37.0...v2.37.1
 [2.37.0]: https://github.com/dbcls/togomcp/compare/v2.36.4...v2.37.0
 [2.36.4]: https://github.com/dbcls/togomcp/compare/v2.36.3...v2.36.4
