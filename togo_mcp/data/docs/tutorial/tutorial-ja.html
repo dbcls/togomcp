@@ -1827,14 +1827,87 @@ Skill = 手順書（どう使うか、どの順で、何を検証するか）
 <blockquote>
 <p><strong>入手先:</strong> 入手は不要です。接続に含まれています。TogoMCP に接続したクライアント（Claude、ChatGPT、Gemini など）なら、インストールなしで使えます。サーバ上の版が常に最新なので、修正も何もせずに届きます。届き方はクライアントによって違います（本章後半の「スキルの届き方」）。<strong>Claude で一覧にスキルが出ない人だけ、1 手順が要ります。</strong></p>
 </blockquote>
-<h3>research-article-analysis — 論文の主張をデータベースで検証する</h3>
-<p><strong>何をするか:</strong> 論文を渡すと、その本文を信じずに、主張を 1 つずつデータベースに照合します。</p>
-<p>分子式、反応式、パスウェイ、タンパク質の機能、GO の定義 ── それぞれについて <strong>ChEBI → Rhea → UniProt → Reactome → GO</strong> という証拠チェーンを構築し、主張ごとに検証結果を返します。</p>
-<p><strong>なぜ効くか:</strong> キーワード検索で得られる断片（「この論文にはこう書いてある」）ではなく、<strong>独立した典拠</strong>に当てるからです。論文の記述が正しいかどうかは、その論文の中を読んでも分かりません。</p>
+<h3>research-article-analysis — 論文の結論を支える前提をデータベースで検証する</h3>
+<p><strong>何をするか:</strong> 論文を渡すと、まず議論の筋道（観察 → 推論 → 結論）を組み立て直し、<strong>結論が最も強く依存している前提を 3〜7 個</strong>選んで、1 つずつデータベースに照合します。</p>
+<p>論文の<strong>新しい観察そのもの</strong>は、データベースでは確かめられません。まだ載っていないからです。確かめられるのは、観察から結論へ進むときに使われている<strong>既知の前提</strong>です。「この酵素はこの反応を触媒する」「この変異は病的とされている」「この薬はこの標的を阻害する」といった部分です。</p>
+<p><strong>主張の型ごとに手順が違います。</strong> 見るべきデータベースも、一致・不一致の基準も、間違えやすい点も、型によって変わるからです。</p>
+<table>
+<thead>
+<tr>
+<th>主張の型</th>
+<th>例</th>
+<th>主に使うデータベース</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>生化学</strong></td>
+<td>化合物 A は酵素 E によって B になる。タンパク質 P は経路 W で働く</td>
+<td>ChEBI、Rhea、UniProt、GO、Reactome</td>
+</tr>
+<tr>
+<td><strong>遺伝子・バリアントと疾患</strong></td>
+<td>遺伝子 G の変異が疾患 D の原因である。この変異は病的である／まれである</td>
+<td>ClinVar、UniProt、PubCaseFinder、TogoVar、GWAS Catalog、MONDO、NANDO</td>
+</tr>
+<tr>
+<td><strong>薬と標的</strong></td>
+<td>薬 M は標的 T を阻害する。その強さは X である</td>
+<td>ChEMBL、PubChem、ChEBI</td>
+</tr>
+<tr>
+<td><strong>それ以外</strong></td>
+<td>発現、立体構造、オーソログ、微生物の性質、糖鎖など</td>
+<td>一般手順に従って 1〜3 個を選ぶ</td>
+</tr>
+</tbody>
+</table>
+<p><strong>なぜ効くか:</strong> 次の 3 つを必ず踏むからです。</p>
+<ol>
+<li><strong>判定基準を、判定に使うクエリの前に書く。</strong> 「何が返れば支持、何が返れば矛盾、何も返らなければどう読むか」を先に決めます。結果を見てから基準を作ると、結果に合わせてしまいます</li>
+<li><strong>「見つからない」を反証に数えない。</strong> 記録がないことは、論文への減点ではありません。クエリの誤り、別のデータベースの担当、収録の遅れなどを順に疑います</li>
+<li><strong>支持した記録の出どころを調べる。</strong> データベースの記録が、<strong>いま検証しているその論文から作られていた</strong>なら、何の裏付けにもなりません</li>
+</ol>
+<p>前提ごとに、次のどれかの判定が付きます。<strong>論文全体の点数は付けません。</strong></p>
+<table>
+<thead>
+<tr>
+<th>判定</th>
+<th>意味</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>SUPPORTED</strong>（支持）</td>
+<td>先に書いた支持の基準を満たした</td>
+</tr>
+<tr>
+<td><strong>PARTIAL</strong>（部分的）</td>
+<td>もっと弱い、またはもっと一般的な主張なら支持する</td>
+</tr>
+<tr>
+<td><strong>CONTRADICTED</strong>（矛盾）</td>
+<td>矛盾の基準を満たし、見かけの不一致でないことも確かめた</td>
+</tr>
+<tr>
+<td><strong>SILENT</strong>（記録なし）</td>
+<td>正しいクエリで調べたが、どちらの記録もない</td>
+</tr>
+<tr>
+<td><strong>NOT CHECKABLE</strong>（判定不能）</td>
+<td>この種の事実を持つデータベースがない、解像度が合わない、または接続できなかった</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>見かけの不一致の例:</strong> Rhea で「コール酸」（CHEBI:16359）を探すと、反応は 1 件もありません。Rhea は pH 7.3 で優勢な形で化合物を記録するので、反応は「コール酸イオン」（CHEBI:29747）の側に付いているからです。<strong>論文の誤りではなく、名前と形の違いです。</strong> 型ごとの手順には、こうした例がまとめてあります。</p>
+</blockquote>
 <p><strong>使いどころ:</strong> 査読、追試の前の下調べ、引用しようとしている論文の確認、自分の原稿の事実確認。</p>
-<pre><code>この論文の生物学的な主張をデータベースで検証して。
+<pre><code>この論文の結論を支えている前提を、データベースで検証して。
 （PDF を添付、または DOI / PMID を指定）
 </code></pre>
+<p><strong>できれば本文の PDF を渡してください。</strong> DOI や PMID だけだと要旨しか読めないことがあり、前提の多くは本文にしか書かれていません（要旨だけで調べた場合は、報告にそう書かれます）。</p>
+<p><strong>このスキルが見ないもの:</strong> 実験手法、統計、対照の取り方は対象外です。「支持」は、前提が既存の知識と合っているという意味で、<strong>実験が正しく行われたという意味ではありません。</strong></p>
 <h3>disease-analysis — 疾患を多階層でマッピングする</h3>
 <p><strong>何をするか:</strong> 1 つの疾患を、<strong>分子 → 経路 → 細胞 → 組織 → 臨床 → 治療</strong>の各階層に分けて記述します。TogoMCP に加えて TogoID・OLS4・PubMed を組み合わせます。</p>
 <p><strong>なぜ効くか:</strong> 疾患の情報は階層ごとに別のデータベースに散っています。分子欠損は UniProt、経路は Reactome、表現型は HP、疾患概念は MONDO/MeSH、治療は ChEMBL。<strong>手で繋ぐと半日かかる</strong>作業です。</p>
@@ -1937,8 +2010,8 @@ METHODS.md      方法欄の下書き。数字はすべて台帳から取る
 <p>ChatGPT は 2026-12 時点で MCP のスキル拡張に対応していないので、<code>get_workflow</code> の経路で使えます。ChatGPT はコネクタを追加したときのツール一覧を使い続けます。一覧に <code>get_workflow</code> がなければ、プラグインの <strong>Refresh</strong> で取り直してください（第 1 章参照）。</p>
 <hr />
 <h2 id="ch05-4">試してみるには</h2>
-<p>インストールは不要で、そのまま頼むだけです。確実に使わせたいときはスキル名を添えてください（例：「research-article-analysis のワークフローで…」）。<code>disease-analysis</code> は OLS4 と PubMed の MCP サーバも使うので、あわせて接続してください（第 1 章）。<strong>最初に試すなら <code>research-article-analysis</code> を勧めます</strong> ── 入力が論文 1 本で分かりやすく、出力が「主張ごとの検証結果表」になるので、何が起きたかが読み取りやすいからです。</p>
-<p>自分の分野の論文を 1 本渡して、<strong>主張がどこまでデータベースで裏付けられるか</strong>を見てみてください。第 7 章の検証作法が、そのまま自動化されているのが分かります。</p>
+<p>インストールは不要で、そのまま頼むだけです。確実に使わせたいときはスキル名を添えてください（例：「research-article-analysis のワークフローで…」）。<code>disease-analysis</code> は OLS4 と PubMed の MCP サーバも使うので、あわせて接続してください（第 1 章）。<strong>最初に試すなら <code>research-article-analysis</code> を勧めます</strong> ── 入力が論文 1 本で分かりやすく、出力が「前提ごとの判定」になるので、何が起きたかが読み取りやすいからです。</p>
+<p>自分の分野の論文を 1 本渡して、<strong>結論を支える前提がどこまでデータベースで裏付けられるか</strong>を見てみてください。第 7 章の検証作法が、そのまま自動化されているのが分かります。</p>
 <hr />
 <h2 id="ch05-5">スキルを使うべきかの判断</h2>
 <table>

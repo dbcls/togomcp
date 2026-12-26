@@ -23,20 +23,49 @@ The TogoMCP server provides the following skills (it calls them *workflows*).
 
 > **Where to get them:** nowhere — they come with the connection. Any client connected to TogoMCP (Claude, ChatGPT, Gemini, …) can use them with no installation. The copy on the server is always the current one, so a fix reaches you without doing anything. How they reach the model depends on the client (see "How skills reach your client" later in this chapter). **Only Claude users whose skill list does not show them need one step.**
 
-### research-article-analysis — verify a paper's claims against databases
+### research-article-analysis — test the premises a paper's conclusion rests on
 
-**What it does:** hand it a paper, and it will refuse to take the text at its word, checking the claims against databases one by one.
+**What it does:** hand it a paper, and it first reconstructs the argument (observation → inference → conclusion), picks the **3 to 7 premises the conclusion depends on most**, and checks them against databases one by one.
 
-Molecular formulas, reaction equations, pathways, protein function, GO definitions — for each of them it builds an evidence chain of **ChEBI → Rhea → UniProt → Reactome → GO**, and returns a verification result per claim.
+Databases cannot confirm a paper's **new observations**: they are not in there yet. What can be checked is the **already-known premises** that carry the argument from observation to conclusion: "this enzyme catalyses this reaction", "this variant is classified as pathogenic", "this drug inhibits this target".
 
-**Why it works:** because it hits **independent provenance**, not the fragments a keyword search returns ("this paper says so"). Whether a paper's statements are correct is not something you can determine by reading that paper.
+**The procedure depends on the type of claim**, because the databases to look in, the criterion for a match or a mismatch, and the easy mistakes all differ by type.
+
+| Type of claim | Example | Main databases |
+|---|---|---|
+| **Biochemistry** | Enzyme E converts compound A to B; protein P acts in pathway W | ChEBI, Rhea, UniProt, GO, Reactome |
+| **Gene or variant and disease** | Mutations in gene G cause disease D; this variant is pathogenic / rare | ClinVar, UniProt, PubCaseFinder, TogoVar, GWAS Catalog, MONDO, NANDO |
+| **Drug and target** | Drug M inhibits target T, with potency X | ChEMBL, PubChem, ChEBI |
+| **Anything else** | Expression, 3D structure, orthology, microbial traits, glycans, … | One to three, chosen by a general procedure |
+
+**Why it works:** because it always takes these three steps.
+
+1. **The criterion is written before the query that decides it.** What result would support the premise, what would contradict it, and how to read no result at all are fixed first. A criterion written after seeing the result tends to fit the result
+2. **"Not found" is not counted as a refutation.** A missing record is not a mark against the paper. The skill works through the possible reasons in order: a faulty query, a fact that belongs in another database, curation lag, and so on
+3. **It asks where a supporting record came from.** If the database record was **curated from the very paper you are checking**, it confirms nothing
+
+Each premise gets one of these verdicts. **The paper as a whole gets no score.**
+
+| Verdict | Meaning |
+|---|---|
+| **SUPPORTED** | The result meets the "supported" criterion written beforehand |
+| **PARTIAL** | It supports a weaker or more general statement |
+| **CONTRADICTED** | It meets the "contradicted" criterion, and a false mismatch has been ruled out |
+| **SILENT** | A correct query found no record either way |
+| **NOT CHECKABLE** | No database here holds this kind of fact, the level of detail does not match, or the source was unreachable |
+
+> **An example of a false mismatch:** look up "cholic acid" (CHEBI:16359) in Rhea and you find no reactions at all. Rhea records compounds in the form that dominates at pH 7.3, so the reactions are attached to "cholate" (CHEBI:29747). **That is a difference of name and form, not an error in the paper.** The procedure for each type collects cases like this one.
 
 **When to use it:** peer review, background work before attempting a replication, checking a paper you are about to cite, fact-checking your own manuscript.
 
 ```
-Verify the biological claims in this paper against the databases.
+Check the premises this paper's conclusion depends on against the databases.
 (attach the PDF, or give the DOI / PMID)
 ```
+
+**Attach the full-text PDF if you can.** With only a DOI or PMID, the model may be able to read just the abstract, and many premises appear only in the body (if it worked from the abstract alone, the report says so).
+
+**What it does not look at:** methods, statistics and controls are outside this check. "Supported" means that the premise agrees with existing knowledge, **not that the experiment was done well.**
 
 ### disease-analysis — map a disease across scales
 
@@ -159,13 +188,13 @@ As of 2026-12 ChatGPT does not support MCP's skills extension, so the skills are
 
 **Skills are introduced only, in this workshop.** We will not install them on the spot.
 
-- Live, we will **run exactly one of them to completion** (`research-article-analysis` is recommended — the input is a single paper, which is easy to follow, and the output is a "verification result per claim" table, which is easy to read)
+- Live, we will **run exactly one of them to completion** (`research-article-analysis` is recommended — the input is a single paper, which is easy to follow, and the output is a verdict per premise, which is easy to read)
 - For the rest, **complete outputs produced in advance** are handed out as materials
 - Anyone who wants to try them can just ask the connected TogoMCP (Claude users whose skill list does not show them: upload `togomcp-start` first)<!-- /workshop-only --><!-- public-only -->## To try them
 
-You do not need to install anything: just ask, naming the skill if you want to be sure it is used (for example, "Use the research-article-analysis workflow to …"). `disease-analysis` also uses the OLS4 and PubMed MCP servers (Chapter 1), so connect those for it. **If you are trying one first, we recommend `research-article-analysis`** — the input is a single paper, which is easy to follow, and the output is a "verification result per claim" table, which makes it easy to read what happened.
+You do not need to install anything: just ask, naming the skill if you want to be sure it is used (for example, "Use the research-article-analysis workflow to …"). `disease-analysis` also uses the OLS4 and PubMed MCP servers (Chapter 1), so connect those for it. **If you are trying one first, we recommend `research-article-analysis`** — the input is a single paper, which is easy to follow, and the output is a verdict per premise, which makes it easy to read what happened.
 
-Hand it a paper from your own field, and see **how far the claims can be backed up by databases**. You will see the verification discipline of Chapter 7 automated as it stands.<!-- /public-only -->
+Hand it a paper from your own field, and see **how far the premises behind its conclusion can be backed up by databases**. You will see the verification discipline of Chapter 7 automated as it stands.<!-- /public-only -->
 
 ---
 

@@ -1829,14 +1829,87 @@ Skill = the written procedure (how to use it, in what order, what to verify)
 <blockquote>
 <p><strong>Where to get them:</strong> nowhere — they come with the connection. Any client connected to TogoMCP (Claude, ChatGPT, Gemini, …) can use them with no installation. The copy on the server is always the current one, so a fix reaches you without doing anything. How they reach the model depends on the client (see "How skills reach your client" later in this chapter). <strong>Only Claude users whose skill list does not show them need one step.</strong></p>
 </blockquote>
-<h3>research-article-analysis — verify a paper's claims against databases</h3>
-<p><strong>What it does:</strong> hand it a paper, and it will refuse to take the text at its word, checking the claims against databases one by one.</p>
-<p>Molecular formulas, reaction equations, pathways, protein function, GO definitions — for each of them it builds an evidence chain of <strong>ChEBI → Rhea → UniProt → Reactome → GO</strong>, and returns a verification result per claim.</p>
-<p><strong>Why it works:</strong> because it hits <strong>independent provenance</strong>, not the fragments a keyword search returns ("this paper says so"). Whether a paper's statements are correct is not something you can determine by reading that paper.</p>
+<h3>research-article-analysis — test the premises a paper's conclusion rests on</h3>
+<p><strong>What it does:</strong> hand it a paper, and it first reconstructs the argument (observation → inference → conclusion), picks the <strong>3 to 7 premises the conclusion depends on most</strong>, and checks them against databases one by one.</p>
+<p>Databases cannot confirm a paper's <strong>new observations</strong>: they are not in there yet. What can be checked is the <strong>already-known premises</strong> that carry the argument from observation to conclusion: "this enzyme catalyses this reaction", "this variant is classified as pathogenic", "this drug inhibits this target".</p>
+<p><strong>The procedure depends on the type of claim</strong>, because the databases to look in, the criterion for a match or a mismatch, and the easy mistakes all differ by type.</p>
+<table>
+<thead>
+<tr>
+<th>Type of claim</th>
+<th>Example</th>
+<th>Main databases</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Biochemistry</strong></td>
+<td>Enzyme E converts compound A to B; protein P acts in pathway W</td>
+<td>ChEBI, Rhea, UniProt, GO, Reactome</td>
+</tr>
+<tr>
+<td><strong>Gene or variant and disease</strong></td>
+<td>Mutations in gene G cause disease D; this variant is pathogenic / rare</td>
+<td>ClinVar, UniProt, PubCaseFinder, TogoVar, GWAS Catalog, MONDO, NANDO</td>
+</tr>
+<tr>
+<td><strong>Drug and target</strong></td>
+<td>Drug M inhibits target T, with potency X</td>
+<td>ChEMBL, PubChem, ChEBI</td>
+</tr>
+<tr>
+<td><strong>Anything else</strong></td>
+<td>Expression, 3D structure, orthology, microbial traits, glycans, …</td>
+<td>One to three, chosen by a general procedure</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Why it works:</strong> because it always takes these three steps.</p>
+<ol>
+<li><strong>The criterion is written before the query that decides it.</strong> What result would support the premise, what would contradict it, and how to read no result at all are fixed first. A criterion written after seeing the result tends to fit the result</li>
+<li><strong>"Not found" is not counted as a refutation.</strong> A missing record is not a mark against the paper. The skill works through the possible reasons in order: a faulty query, a fact that belongs in another database, curation lag, and so on</li>
+<li><strong>It asks where a supporting record came from.</strong> If the database record was <strong>curated from the very paper you are checking</strong>, it confirms nothing</li>
+</ol>
+<p>Each premise gets one of these verdicts. <strong>The paper as a whole gets no score.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Verdict</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>SUPPORTED</strong></td>
+<td>The result meets the "supported" criterion written beforehand</td>
+</tr>
+<tr>
+<td><strong>PARTIAL</strong></td>
+<td>It supports a weaker or more general statement</td>
+</tr>
+<tr>
+<td><strong>CONTRADICTED</strong></td>
+<td>It meets the "contradicted" criterion, and a false mismatch has been ruled out</td>
+</tr>
+<tr>
+<td><strong>SILENT</strong></td>
+<td>A correct query found no record either way</td>
+</tr>
+<tr>
+<td><strong>NOT CHECKABLE</strong></td>
+<td>No database here holds this kind of fact, the level of detail does not match, or the source was unreachable</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>An example of a false mismatch:</strong> look up "cholic acid" (CHEBI:16359) in Rhea and you find no reactions at all. Rhea records compounds in the form that dominates at pH 7.3, so the reactions are attached to "cholate" (CHEBI:29747). <strong>That is a difference of name and form, not an error in the paper.</strong> The procedure for each type collects cases like this one.</p>
+</blockquote>
 <p><strong>When to use it:</strong> peer review, background work before attempting a replication, checking a paper you are about to cite, fact-checking your own manuscript.</p>
-<pre><code>Verify the biological claims in this paper against the databases.
+<pre><code>Check the premises this paper's conclusion depends on against the databases.
 (attach the PDF, or give the DOI / PMID)
 </code></pre>
+<p><strong>Attach the full-text PDF if you can.</strong> With only a DOI or PMID, the model may be able to read just the abstract, and many premises appear only in the body (if it worked from the abstract alone, the report says so).</p>
+<p><strong>What it does not look at:</strong> methods, statistics and controls are outside this check. "Supported" means that the premise agrees with existing knowledge, <strong>not that the experiment was done well.</strong></p>
 <h3>disease-analysis — map a disease across scales</h3>
 <p><strong>What it does:</strong> takes a single disease and describes it at each level — <strong>molecule → pathway → cell → tissue → clinical → treatment</strong>. It combines TogoID, OLS4 and PubMed on top of TogoMCP.</p>
 <p><strong>Why it works:</strong> information about a disease is scattered across a different database at every level. Molecular defects in UniProt, pathways in Reactome, phenotypes in HP, disease concepts in MONDO/MeSH, treatments in ChEMBL. Joining them by hand is <strong>half a day's work</strong>.</p>
@@ -1940,8 +2013,8 @@ METHODS.md      a draft Methods paragraph; every number in it comes from the led
 <p>As of 2026-12 ChatGPT does not support MCP's skills extension, so the skills are used through <code>get_workflow</code>. ChatGPT keeps the tool list it saw when the connector was added. If <code>get_workflow</code> is missing from it, use <strong>Refresh</strong> on the plugin to fetch it again (see Chapter 1).</p>
 <hr />
 <h2 id="ch05-4">To try them</h2>
-<p>You do not need to install anything: just ask, naming the skill if you want to be sure it is used (for example, "Use the research-article-analysis workflow to …"). <code>disease-analysis</code> also uses the OLS4 and PubMed MCP servers (Chapter 1), so connect those for it. <strong>If you are trying one first, we recommend <code>research-article-analysis</code></strong> — the input is a single paper, which is easy to follow, and the output is a "verification result per claim" table, which makes it easy to read what happened.</p>
-<p>Hand it a paper from your own field, and see <strong>how far the claims can be backed up by databases</strong>. You will see the verification discipline of Chapter 7 automated as it stands.</p>
+<p>You do not need to install anything: just ask, naming the skill if you want to be sure it is used (for example, "Use the research-article-analysis workflow to …"). <code>disease-analysis</code> also uses the OLS4 and PubMed MCP servers (Chapter 1), so connect those for it. <strong>If you are trying one first, we recommend <code>research-article-analysis</code></strong> — the input is a single paper, which is easy to follow, and the output is a verdict per premise, which makes it easy to read what happened.</p>
+<p>Hand it a paper from your own field, and see <strong>how far the premises behind its conclusion can be backed up by databases</strong>. You will see the verification discipline of Chapter 7 automated as it stands.</p>
 <hr />
 <h2 id="ch05-5">Deciding whether to use a skill</h2>
 <table>
