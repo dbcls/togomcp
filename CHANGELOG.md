@@ -22,6 +22,22 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
   declaring only `uncalled-for>=0.6.1`, and 0.6.1 has no `Provider`, so a fresh resolve dies at import. Hence the
   floor here rather than in the lock alone. Full suite: 2,511 passed, 0 failed.
 
+### Changed
+- **`research-article-analysis` workflow 2.0.** The workflow was built around five databases (ChEBI, Rhea,
+  Reactome, UniProt, GO) and required at least two queries on each that applied, whatever the paper argued, so
+  gene-disease and drug-target papers had no procedure. It now works by **claim type**: pick the 3-7 premises the
+  conclusion depends on, write down what would support or contradict each one *before* querying, then judge.
+  Biochemistry, gene/variant-disease and drug-target have worked-out types; anything else follows a general
+  procedure. It also asks where a supporting record came from, because one curated from the paper under
+  review confirms nothing. The 1-10 scores and the completeness score are gone. It also checks that the
+  names a paper uses can exist (a trial paper's abstract gave a position past the end of the coding sequence).
+- **The workflow no longer carries its own SPARQL.** It points at named examples in the MIE files, which are
+  re-run weekly. The embedded copies had gone wrong: cholate was given the ID of the hydrogen ion
+  (`CHEBI:15378`, should be `CHEBI:29747`), the reference file's ChEBI query returned 0 rows, and the advice for
+  a slow UniProt query blamed the wrong triple. `references/research_article_analysis.md` is replaced by
+  `references/claim-types.md` and `references/report.md`. `tests/test_skill_mie_refs.py` fails if a skill names
+  an MIE example that does not exist.
+
 ## [2.37.1] - 2026-12-15
 
 <!-- whatsnew: 2026-12-15 | <code>riken_pmm</code> (RIKEN Plant Metabolomics MetaDatabase) is withdrawn for now: its endpoint host has been unreachable since 2026-11-30. It will return when the host is back. -->
