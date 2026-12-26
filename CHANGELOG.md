@@ -13,6 +13,15 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+### Fixed
+- **`fastmcp` pinned at 4.2.11, with an explicit `uncalled-for>=0.7.0` floor.** `uv.lock` still held fastmcp
+  4.2.0, whose `Client` has no `list_skills`/`get_skill`/`read_skill` — so the 16 skills-over-MCP tests failed
+  locally and looked like a FastMCP gap rather than a stale lock (they fail on an unmodified tree too, which is
+  what made the wrong diagnosis stick). Those client methods exist from 4.2.1. Upgrading fastmcp alone then
+  broke collection in every module: fastmcp 4.2.11's `server/sessions.py` imports `uncalled_for.Provider` while
+  declaring only `uncalled-for>=0.6.1`, and 0.6.1 has no `Provider`, so a fresh resolve dies at import. Hence the
+  floor here rather than in the lock alone. Full suite: 2,511 passed, 0 failed.
+
 ## [2.37.1] - 2026-12-15
 
 <!-- whatsnew: 2026-12-15 | <code>riken_pmm</code> (RIKEN Plant Metabolomics MetaDatabase) is withdrawn for now: its endpoint host has been unreachable since 2026-11-30. It will return when the host is back. -->
