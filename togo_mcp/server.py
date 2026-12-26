@@ -16,6 +16,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any
 
+import fastmcp
 from fastmcp import FastMCP
 from fastmcp.server.dependencies import get_http_request
 from mcp_types.version import MODERN_PROTOCOL_VERSIONS
@@ -736,6 +737,13 @@ SERVER_INSTRUCTIONS = (
     'queries for a paper"), call get_workflow(name="query-provenance") before '
     "writing any file."
 )
+
+# No `subscriptions/listen`. FastMCP serves it by default to 2026-07-28 clients and
+# advertises `listChanged`, which invites each of them to hold a stream open. Nothing
+# here changes while the server runs, so those streams would never carry an event.
+# Read when the server is created, so it must be set before the next line. In code, not
+# through an env var, for the reason given at `_SESSION_IDLE_TIMEOUT_SECONDS` in main.py.
+fastmcp.settings.enable_subscriptions_listen = False
 
 mcp = FastMCP(
     "TogoMCP: RDF Portal MCP Server", version=_TOGOMCP_VERSION, instructions=SERVER_INSTRUCTIONS

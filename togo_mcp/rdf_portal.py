@@ -883,6 +883,7 @@ def _mie_trap_banner(content: str, database: str) -> str:
 # The last two come from one SkillCatalogProvider built from the registry snapshot
 # (to_fastmcp_skill), so the disk is read once and the routes cannot disagree.
 
+from fastmcp.server.middleware import Middleware
 from fastmcp.skills.extension import SkillsExtension
 from fastmcp.skills.provider import SkillCatalogProvider
 
@@ -914,6 +915,27 @@ mcp.add_provider(_skills_provider)
 # auto-registers an unscoped SkillsExtension; an explicit registration replaces it.
 # Requires that the root server has no transforms (FastMCP 4.2 rejects them here).
 mcp.add_extension(SkillsExtension(providers=[_skills_provider]))
+
+
+class _NoExtensionsOnHandshake(Middleware):
+    """Do not advertise protocol extensions to handshake (pre-2026-07-28) clients.
+
+    `skills/list` and `skills/get` answer only on 2026-07-28, so telling a handshake
+    client about them invites a call that must fail. mcp up to 2.3 dropped
+    `capabilities.extensions` from the `initialize` result by itself; 2.4 sends it.
+    `initialize` IS the handshake, so no version check is needed (newer clients use
+    `server/discover`).
+    """
+
+    async def on_initialize(self, context, call_next):
+        result = await call_next(context)
+        if result is None or result.capabilities.extensions is None:
+            return result
+        capabilities = result.capabilities.model_copy(update={"extensions": None})
+        return result.model_copy(update={"capabilities": capabilities})
+
+
+mcp.add_middleware(_NoExtensionsOnHandshake())
 
 
 def workflow_catalog_section() -> str:
