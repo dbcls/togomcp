@@ -9,7 +9,7 @@ An MIE file is a compact YAML document that describes an RDF database well enoug
 
 **Format: v3.** The authorable contract is `togo_mcp/data/docs/MIE_v3_spec.md` — read it before writing. v3 is organized by **agent need × recoverability** with the **verified, executable worked example as the atomic unit**: five need-based parts (`database`, `discovery`, the header, `examples`, `schema_delta`, `id_join_map`), where each example simultaneously **is** the schema shape, the sample triple, and (via `traps_avoided`) the warning it would otherwise be written as three or four times. The worked reference is the hand-authored pilot `togo_mcp/data/mie/uniprot.yaml`. Carry only what the model **cannot recover** on its own (spec §4.3); where this skill and the spec disagree, the spec wins.
 
-This skill lives in a Claude Code environment with filesystem access and SPARQL execution tools (from the `togomcp_local` MCP server). Use filesystem tools freely — that is the normal mode of operation here.
+This skill lives in a Claude Code environment with filesystem access and SPARQL execution tools (from the `togomcp-dev` MCP server). Use filesystem tools freely — that is the normal mode of operation here.
 
 ## The Two Hard Rules
 

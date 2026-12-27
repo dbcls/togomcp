@@ -1,5 +1,5 @@
 # MIE v3 — PDB (Protein Data Bank). Agent-authored 2026-07-22 on `mie-redesign`.
-# Format: togo_mcp/data/docs/MIE_v3_spec.md. Every verified count/result re-run live on the pdb endpoint 2026-07-22.
+# Format: togo_mcp/data/docs/MIE_v3_spec.md. Every verified count/result re-run live on the pdb endpoint 2026-12-28.
 # Byte count vs the v2 file it replaces (spec §5 item 7): v2 togo_mcp/data/mie/pdb.yaml = 52,122 bytes;
 # this v3 file = 23,410 bytes → 55.1% smaller. See the footer for the exact `wc -c` figures.
 mie_spec: 3                        # format version — see MIE_v3_spec.md §2
@@ -9,7 +9,7 @@ database: pdb
 discovery:
   title: PDB — Protein Data Bank
   description: >
-    3D structural data for biological macromolecules (~255,508 entries) from X-ray crystallography, cryo-EM,
+    3D structural data for biological macromolecules (~259,000 entries) from X-ray crystallography, cryo-EM,
     and NMR, with experimental method, resolution, biological assembly / oligomeric state, EC enzyme
     classification, engineered mutations, bonds, and residue-level SIFTS cross-references to UniProt, Pfam,
     InterPro, CATH, SCOP, GO, and Ensembl.
@@ -35,38 +35,97 @@ graphs:
       pdbo:datablock and none overlap PDB entry IRIs. The GO graph (ontology/go) is directly joinable to SIFTS GO
       segments via the obo GO IRI on the SAME endpoint — no federation needed (example xdb_go_labels).
 
-entity_counts:                     # every count COUNT(DISTINCT ?entry) + graph-pinned, live 2026-07-22
-  structural_entries: 255508       # pdb:XXXX only (entry FILTER applied — see gotcha entry_filter)
-  all_datablocks: 562592           # WITHOUT the entry FILTER — includes ~307K cc:XXX chemical components; never report as "structures"
-  by_method: "X-RAY DIFFRACTION 205,340 · ELECTRON MICROSCOPY 34,846 · SOLUTION NMR 14,670 · then ELECTRON CRYSTALLOGRAPHY 288 / NEUTRON 265 / SOLID-STATE NMR 198 / ... (example method_enum)"
-  coverage: "EC-annotated ~45% (115,544) · UniProt xref ~92% (236,197) · SIFTS domains ~78% (199,538) · biological assembly 100% (255,508)"
+entity_counts:                     # every count COUNT(DISTINCT ?entry) + graph-pinned, live 2026-12-28 (after an upstream reload)
+  structural_entries: 259308       # pdb:XXXX only (entry FILTER applied — see gotcha entry_filter)
+  all_datablocks: 570797           # WITHOUT the entry FILTER — includes 311,489 cc:XXX chemical components; never report as "structures"
+  by_method: "X-RAY DIFFRACTION 207,437 · ELECTRON MICROSCOPY 36,487 · SOLUTION NMR 14,722 · then ELECTRON CRYSTALLOGRAPHY 296 / NEUTRON 265 / SOLID-STATE NMR 200 / ... (example method_enum)"
+  coverage: "EC-annotated 45% (117,004) · UniProt xref 92% (239,605) · SIFTS domains 77% (199,535) · biological assembly 100% (259,308)"
 
-global_gotchas:                    # the few that bite ANY query on this DB — verified 2026-07-22
+global_gotchas:                    # the few that bite ANY query on this DB — every claim re-measured 2026-12-28
   - id: graph_pin
     say: >
       The data graph is <http://rdfportal.org/dataset/pdb>. It was RENAMED from <http://rdfportal.org/dataset/pdbj>
       in 2026-07 — a query with FROM <http://rdfportal.org/dataset/pdbj> returns ZERO rows silently (the old graph
-      no longer exists). Omitting FROM works but scans BMRB + ~42 ontologies on this endpoint (slow, and see
-      never_use_label). Always pin FROM (or GRAPH) <http://rdfportal.org/dataset/pdb>.
+      no longer exists). Omitting FROM also reads BMRB + ~42 ontologies on this endpoint (see never_use_label).
+      Always pin FROM (or GRAPH) <http://rdfportal.org/dataset/pdb>.
+    check:
+      kind: zero_rows
+      date: "2026-12-28"
+      query: |
+        SELECT ?s FROM <http://rdfportal.org/dataset/pdbj> WHERE { ?s ?p ?o } LIMIT 1
   - id: namespace
     say: >
       pdbo: is <http://rdf.wwpdb.org/schema/pdbx-with-vrptx-v50.owl#>. The old pdbx-v50.owl# namespace is inactive
       and every pattern using it returns 0 rows silently.
+    check:
+      kind: absent
+      date: "2026-12-28"
+      query: |
+        PREFIX old: <http://rdf.wwpdb.org/schema/pdbx-v50.owl#>
+        SELECT ?s WHERE { { ?s a old:datablock } UNION { ?s old:has_exptlCategory ?o } } LIMIT 1
   - id: entry_filter
     say: >
-      dataset/pdb holds TWO datablock populations: ~255,508 PDB structural entries (pdb:XXXX) and ~307K chemical
-      components (cc:XXX). A bare `?entry a pdbo:datablock` COUNT = 562,592. ALWAYS add
+      dataset/pdb holds TWO datablock populations: 259,308 PDB structural entries (pdb:XXXX) and 311,489 chemical
+      components (cc:XXX). A bare `?entry a pdbo:datablock` COUNT = 570,797, ×2.2 too many. ALWAYS add
       FILTER(STRSTARTS(STR(?entry), "http://rdf.wwpdb.org/pdb/")) and COUNT(DISTINCT ?entry) for structure stats.
+    check:
+      kind: ratio
+      date: "2026-12-28"
+      numerator: |
+        PREFIX pdbo: <http://rdf.wwpdb.org/schema/pdbx-with-vrptx-v50.owl#>
+        SELECT (COUNT(DISTINCT ?entry) AS ?n) FROM <http://rdfportal.org/dataset/pdb> WHERE { ?entry a pdbo:datablock }
+      denominator: |
+        PREFIX pdbo: <http://rdf.wwpdb.org/schema/pdbx-with-vrptx-v50.owl#>
+        SELECT (COUNT(DISTINCT ?entry) AS ?n) FROM <http://rdfportal.org/dataset/pdb>
+        WHERE { ?entry a pdbo:datablock . FILTER(STRSTARTS(STR(?entry), "http://rdf.wwpdb.org/pdb/")) }
+      expect: {ratio: 2.20, tolerance: 0.05}
   - id: never_use_label
     say: >
       dataset/pdb puts NO rdfs:label on entries — the co-hosted BMRB graph injects a phantom one valued
       "info:pdb/1ATP" on ~29,550 shared IRIs. Never read a PDB title/id from rdfs:label. Title = dc:title
       (<http://purl.org/dc/elements/1.1/>); 4-char ID = dct:identifier; and pin GRAPH dataset/pdb.
+    check:
+      kind: zero_rows
+      date: "2026-12-28"
+      # the same join WITHOUT the FROM returns 29,552 rows, all from BMRB
+      query: |
+        PREFIX pdbo: <http://rdf.wwpdb.org/schema/pdbx-with-vrptx-v50.owl#>
+        PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+        SELECT ?entry FROM <http://rdfportal.org/dataset/pdb> WHERE { ?entry a pdbo:datablock ; rdfs:label ?l } LIMIT 1
   - id: resolution_is_method_specific
     say: >
       Resolution lives in a DIFFERENT predicate per method. X-ray = pdbo:refine.ls_d_res_high; cryo-EM =
-      pdbo:em_3d_reconstruction.resolution (EM entries have NO refine node — 99.83% of EM carries the em field);
-      NMR has neither. Reading EM resolution from refine silently drops nearly all EM structures.
+      pdbo:em_3d_reconstruction.resolution (99.9% of EM entries). Do NOT read EM resolution from refine: only 16% of
+      EM entries (5,789 of 36,487) carry ls_d_res_high, so it returns a plausible result that silently drops the
+      other 84%. NMR has neither.
+    check:
+      kind: ratio
+      date: "2026-12-28"
+      numerator: |
+        PREFIX pdbo: <http://rdf.wwpdb.org/schema/pdbx-with-vrptx-v50.owl#>
+        SELECT (COUNT(DISTINCT ?entry) AS ?n) FROM <http://rdfportal.org/dataset/pdb>
+        WHERE { ?entry pdbo:has_exptlCategory/pdbo:has_exptl/pdbo:exptl.method "ELECTRON MICROSCOPY" ;
+                       pdbo:has_refineCategory/pdbo:has_refine/pdbo:refine.ls_d_res_high ?r }
+      denominator: |
+        PREFIX pdbo: <http://rdf.wwpdb.org/schema/pdbx-with-vrptx-v50.owl#>
+        SELECT (COUNT(DISTINCT ?entry) AS ?n) FROM <http://rdfportal.org/dataset/pdb>
+        WHERE { ?entry pdbo:has_exptlCategory/pdbo:has_exptl/pdbo:exptl.method "ELECTRON MICROSCOPY" }
+      expect: {ratio: 0.159, tolerance: 0.1}
+  - id: auth_seq_id_is_string
+    say: >
+      Author residue numbers — every *auth_seq_id*, auth_seq_num, pdb_seq_num and pdbx_auth_seq_* predicate — are
+      STRINGS: comparing one with a number returns 0 rows, no error. Cast it: FILTER(xsd:integer(?beg) <= 140)
+      (example secondary_structure_range). The label_seq_id / seq_id / align_beg / unp_start family is xsd:int.
+    check:
+      kind: zero_rows
+      date: "2026-12-28"
+      # the same filter with xsd:integer() around both variables returns 2 helices
+      query: |
+        PREFIX pdbo: <http://rdf.wwpdb.org/schema/pdbx-with-vrptx-v50.owl#>
+        SELECT ?x FROM <http://rdfportal.org/dataset/pdb>
+        WHERE { <http://rdf.wwpdb.org/pdb/1ATP> pdbo:has_struct_confCategory/pdbo:has_struct_conf ?x .
+                ?x pdbo:struct_conf.beg_auth_seq_id ?b ; pdbo:struct_conf.end_auth_seq_id ?e .
+                FILTER(?b <= 140 && ?e >= 120) }
   - id: no_atom_coordinates
     say: >
       Per-atom coordinates (atom_site: Cartn_x/y/z, B-factors) are NOT loaded — pdbo:has_atom_siteCategory and
@@ -97,10 +156,10 @@ examples:
         ?entry a pdbo:datablock .
         FILTER(STRSTARTS(STR(?entry), "http://rdf.wwpdb.org/pdb/"))
       }
-    verified: {n: 255508, date: "2026-07-22"}
+    verified: {n: 259308, date: "2026-12-28"}
     teaches: "The universal PDB scaffold: pin FROM <dataset/pdb>, type ?entry a pdbo:datablock, FILTER the pdb/ IRI prefix, COUNT(DISTINCT). Every other example builds on this stem."
     traps_avoided:
-      - "Without the STRSTARTS entry FILTER the count is 562,592 — it includes ~307K cc:XXX chemical-component datablocks (gotcha entry_filter)."
+      - "Keep the STRSTARTS entry FILTER, or chemical components are counted as structures (gotcha entry_filter)."
 
   - id: method_enum
     intent: enumerate ALL entries by experimental method — the exptl.method controlled-vocabulary route
@@ -117,7 +176,7 @@ examples:
       }
       GROUP BY ?method
       ORDER BY DESC(?entries)
-    verified: {row_count: 13, has_values: ["X-RAY DIFFRACTION", "ELECTRON MICROSCOPY"], top: "X-RAY DIFFRACTION 205340, ELECTRON MICROSCOPY 34846, SOLUTION NMR 14670", date: "2026-07-22"}
+    verified: {row_count: 13, has_values: ["X-RAY DIFFRACTION", "ELECTRON MICROSCOPY"], top: "X-RAY DIFFRACTION 207437, ELECTRON MICROSCOPY 36487, SOLUTION NMR 14722", date: "2026-12-28"}
     teaches: "pdbo:exptl.method is a closed controlled vocabulary (13 exact string values). GROUP BY it to enumerate the whole DB by method — the set-level route, no text search. Filter it (= \"ELECTRON MICROSCOPY\") to scope any query to one technique."
 
   - id: organism_by_taxon
@@ -137,10 +196,25 @@ examples:
         UNION
         { ?entry pdbo:has_entity_src_natCategory/pdbo:has_entity_src_nat/pdbo:link_to_taxonomy_source <http://purl.uniprot.org/taxonomy/9913> }
       }
-    verified: {n: 4058, gen_only: 1986, date: "2026-07-22"}
+    verified: {n: 4091, gen_only: 2006, date: "2026-12-28"}
     teaches: "Filter organism by the UniProt taxonomy IRI (fast + unambiguous vs a name text-search). link_to_taxonomy_source lives on the entity_src_gen AND entity_src_nat nodes — UNION them."
     traps_avoided:
-      - "entity_src_gen alone gives 1,986 of the true 4,058 — natural-source (entity_src_nat) entries are missed. A third category, pdbx_entity_src_syn (synthetic), has ONLY the literal ncbi_taxonomy_id (no IRI); UNION it in if you need synthetic sources too."
+      - say: "entity_src_gen alone gives 2,006 of the true 4,091 — natural-source (entity_src_nat) entries are missed."
+        check:
+          kind: count
+          date: "2026-12-28"
+          query: |
+            PREFIX pdbo: <http://rdf.wwpdb.org/schema/pdbx-with-vrptx-v50.owl#>
+            SELECT (COUNT(DISTINCT ?entry) AS ?n) FROM <http://rdfportal.org/dataset/pdb>
+            WHERE { ?entry pdbo:has_entity_src_genCategory/pdbo:has_entity_src_gen/pdbo:link_to_taxonomy_source <http://purl.uniprot.org/taxonomy/9913> }
+          expect: {value: 2006, tolerance: 0.05}
+      - say: "A third category, pdbx_entity_src_syn (synthetic), has ONLY the literal ncbi_taxonomy_id (no IRI); UNION it in if you need synthetic sources too."
+        check:
+          kind: absent
+          date: "2026-12-28"
+          query: |
+            PREFIX pdbo: <http://rdf.wwpdb.org/schema/pdbx-with-vrptx-v50.owl#>
+            SELECT ?x FROM <http://rdfportal.org/dataset/pdb> WHERE { ?x a pdbo:pdbx_entity_src_syn ; pdbo:link_to_taxonomy_source ?t } LIMIT 1
 
   - id: ec_enum
     intent: enumerate ALL entries of an enzyme function — the EC classification route (IRI + literal)
@@ -158,10 +232,22 @@ examples:
         ?ent pdbo:link_to_enzyme <http://purl.uniprot.org/enzyme/4.2.1.1> .   # IRI route
         # literal equivalent: ?ent pdbo:entity.pdbx_ec "4.2.1.1"  (but see the multi-EC trap)
       }
-    verified: {n: 1573, literal_exact_match: 1539, date: "2026-07-22"}
+    verified: {n: 1580, literal_exact_match: 1545, date: "2026-12-28"}
     teaches: "EC classification is on the entity (pdbo:has_entity), via the literal pdbo:entity.pdbx_ec (\"4.2.1.1\") OR the IRI pdbo:link_to_enzyme <http://purl.uniprot.org/enzyme/EC>. Query by a single EC to enumerate every structure of that function — the set-level route."
     traps_avoided:
-      - "The literal exact match `entity.pdbx_ec \"4.2.1.1\"` gives 1,539 — it MISSES multi-function entities whose value is \"4.2.1.1,4.2.1.69\". link_to_enzyme splits those into one IRI per EC and catches all 1,573. Prefer the IRI for enumeration."
+      - say: "The literal exact match `entity.pdbx_ec \"4.2.1.1\"` gives 1,545 — it MISSES multi-function entities whose value is \"4.2.1.1,4.2.1.69\". link_to_enzyme splits those into one IRI per EC and catches all 1,580. Prefer the IRI for enumeration."
+        check:
+          kind: ratio
+          date: "2026-12-28"
+          numerator: |
+            PREFIX pdbo: <http://rdf.wwpdb.org/schema/pdbx-with-vrptx-v50.owl#>
+            SELECT (COUNT(DISTINCT ?entry) AS ?n) FROM <http://rdfportal.org/dataset/pdb>
+            WHERE { ?entry pdbo:has_entityCategory/pdbo:has_entity/pdbo:entity.pdbx_ec "4.2.1.1" }
+          denominator: |
+            PREFIX pdbo: <http://rdf.wwpdb.org/schema/pdbx-with-vrptx-v50.owl#>
+            SELECT (COUNT(DISTINCT ?entry) AS ?n) FROM <http://rdfportal.org/dataset/pdb>
+            WHERE { ?entry pdbo:has_entityCategory/pdbo:has_entity/pdbo:link_to_enzyme <http://purl.uniprot.org/enzyme/4.2.1.1> }
+          expect: {ratio: 0.978, tolerance: 0.015}
       - "An EC PREFIX is NOT a function name. FILTER(STRSTARTS(?ec,\"2.7.\")) is NOT \"kinases\": 2.7.7 is nucleotidyltransferases (polymerases). And STRSTARTS(?ec,\"4.2.1.1\") wrongly also matches \"4.2.1.10\"/\"4.2.1.11\". For a class, either enumerate the exact sub-EC IRIs or anchor the string with a trailing dot."
 
   - id: sifts_pfam_enum
@@ -184,7 +270,7 @@ examples:
       }
       GROUP BY ?entry_id
       LIMIT 20
-    verified: {min_rows: 20, distinct_structures_total: 203, date: "2026-07-22"}
+    verified: {min_rows: 20, distinct_structures_total: 203, date: "2026-12-28"}
     teaches: "SIFTS residue segments are the typed cross-reference route. Filter xref_db (\"Pfam\"|\"GO\"|\"InterPro\"|\"CATH\"|\"SCOP\"|\"SCOP2\"|\"SCOP2B\"|\"Ensembl\") + xref_db_acc (the accession, e.g. \"PF00047\", \"GO:0004089\") to enumerate every structure carrying that domain/annotation — no text search. Drop the GROUP BY and use COUNT(DISTINCT ?entry) for the total (203)."
     traps_avoided:
       - "Each segment also exposes a dedicated IRI (pdbo:link_to_pfam / link_to_interpro / link_to_cath / link_to_scop, and pdbo:link_to_go in obo form <http://purl.obolibrary.org/obo/GO_…>) — use those to join out to the domain/ontology DB (example xdb_go_labels)."
@@ -207,8 +293,8 @@ examples:
       }
       GROUP BY ?entry_id
       LIMIT 10
-    verified: {min_rows: 10, distinct_structures_total: 1335, date: "2026-07-22"}
-    teaches: "struct_ref carries the primary UniProt link: pdbo:link_to_uniprot → <http://purl.uniprot.org/uniprot/ACCESSION> (~92% of entries). Filter by a known accession to list every structure of that protein. Residue-level mapping is the sibling pdbx_sifts_unp_segments (unp_acc, unp_start/end)."
+    verified: {min_rows: 10, distinct_structures_total: 1375, date: "2026-12-28"}
+    teaches: "struct_ref carries the primary UniProt link: pdbo:link_to_uniprot → <http://purl.uniprot.org/uniprot/ACCESSION> (92% of entries). Filter by a known accession to list every structure of that protein. Residue-level mapping is the sibling pdbx_sifts_unp_segments (unp_acc, unp_start/end)."
 
   - id: oligomeric_state
     intent: distribution of biological oligomeric state over a function-scoped set (assembly axis)
@@ -228,7 +314,7 @@ examples:
       }
       GROUP BY ?oligomeric_details
       ORDER BY DESC(?entries)
-    verified: {row_count: 8, has_values: ["monomeric", "dimeric"], top: "monomeric 1374, dimeric 125, tetrameric 48, trimeric 16", date: "2026-09-14"}
+    verified: {row_count: 8, has_values: ["monomeric", "dimeric"], top: "monomeric 1381, dimeric 125, tetrameric 48, trimeric 16", date: "2026-12-28"}
     teaches: "pdbo:pdbx_struct_assembly.oligomeric_details is the queryable controlled term for the functional oligomer (\"monomeric\", \"dimeric\", …). Present for 100% of entries. Filter assembly.id \"1\" (primary assembly) so entries defining several assemblies are not double-counted."
     traps_avoided:
       - "Values have case variance — \"dimeric\" (125) AND a stray \"Dimeric\" (1) are distinct GROUP BY keys. LCASE(?oligomeric_details) before grouping if you need the true merge."
@@ -254,10 +340,57 @@ examples:
       GROUP BY ?entry_id ?res
       ORDER BY ?res
       LIMIT 10
-    verified: {min_rows: 10, has_values: ["6KM2"], best_resolution: 0.9, top_entry: "6KM2 (0.9 Å)", date: "2026-07-22"}
+    verified: {min_rows: 10, has_values: ["6KM2"], best_resolution: 0.9, top_entry: "6KM2 (0.9 Å)", date: "2026-12-28"}
     teaches: "For X-ray, resolution is pdbo:refine.ls_d_res_high (ORDER BY ASC = best first). This is the X-ray-only path."
     traps_avoided:
-      - "For cryo-EM the SAME query returns nothing — EM entries have no refine node. Use pdbo:em_3d_reconstruction.resolution instead (covers 99.83% of EM; e.g. 343 EM structures resolve ≤2.0 Å DB-wide). NMR has neither (gotcha resolution_is_method_specific)."
+      - "For cryo-EM, change BOTH the method and the resolution path: pdbo:has_em_3d_reconstructionCategory/pdbo:has_em_3d_reconstruction/pdbo:em_3d_reconstruction.resolution. Changing only the method leaves a query that runs but drops 84% of EM entries (gotcha resolution_is_method_specific)."
+
+  - id: secondary_structure_range
+    intent: helices and strands overlapping a residue range of one chain (author numbering)
+    question: "Which secondary-structure elements of 1ATP chain E overlap residues 120-140?"
+    complexity: intermediate
+    sparql: |
+      PREFIX pdbo: <http://rdf.wwpdb.org/schema/pdbx-with-vrptx-v50.owl#>
+      PREFIX pdb:  <http://rdf.wwpdb.org/pdb/>
+      PREFIX xsd:  <http://www.w3.org/2001/XMLSchema#>
+      SELECT DISTINCT ?type ?beg ?end
+      FROM <http://rdfportal.org/dataset/pdb>
+      WHERE {
+        {
+          pdb:1ATP pdbo:has_struct_confCategory/pdbo:has_struct_conf ?h .
+          ?h pdbo:struct_conf.conf_type_id ?type ;            # HELX_P = helix
+             pdbo:struct_conf.beg_auth_asym_id ?chain ;
+             pdbo:struct_conf.beg_auth_seq_id ?beg ; pdbo:struct_conf.end_auth_seq_id ?end .
+        } UNION {
+          pdb:1ATP pdbo:has_struct_sheet_rangeCategory/pdbo:has_struct_sheet_range ?s .
+          ?s pdbo:struct_sheet_range.beg_auth_asym_id ?chain ;
+             pdbo:struct_sheet_range.beg_auth_seq_id ?beg ; pdbo:struct_sheet_range.end_auth_seq_id ?end .
+          BIND("STRAND" AS ?type)
+        }
+        FILTER(?chain = "E")
+        FILTER(xsd:integer(?beg) <= 140 && xsd:integer(?end) >= 120)   # strings: the cast is mandatory
+      }
+      ORDER BY xsd:integer(?beg)
+    verified: {row_count: 3, has_values: ["STRAND", "115", "HELX_P", "128", "159"], date: "2026-12-28", first_row: "STRAND 115-120, then HELX_P 128-135 and 140-159"}
+    teaches: "Helices are in struct_conf, β-strands in a SEPARATE category, struct_sheet_range — UNION both. Overlap test = beg <= range_end && end >= range_start, with both ends cast (gotcha auth_seq_id_is_string)."
+    traps_avoided:
+      - say: "Author and label numbers are NOT interchangeable: in 1TUP, author residue 278 is label_seq_id 185. Papers cite author numbers, so use auth_seq_id for them; label_seq_id avoids the cast but selects different residues."
+        check:
+          kind: zero_rows
+          date: "2026-12-28"
+          query: |
+            PREFIX pdbo: <http://rdf.wwpdb.org/schema/pdbx-with-vrptx-v50.owl#>
+            SELECT ?x FROM <http://rdfportal.org/dataset/pdb>
+            WHERE { <http://rdf.wwpdb.org/pdb/1TUP> pdbo:has_struct_confCategory/pdbo:has_struct_conf ?x .
+                    ?x pdbo:struct_conf.beg_auth_seq_id "278" ; pdbo:struct_conf.beg_label_seq_id ?l . FILTER(?l != 185) }
+      - say: "The predicates carry auth_ or label_: pdbo:struct_sheet_range.beg_seq_id / .end_seq_id do not exist and return 0 rows."
+        check:
+          kind: absent
+          date: "2026-12-28"
+          query: |
+            PREFIX pdbo: <http://rdf.wwpdb.org/schema/pdbx-with-vrptx-v50.owl#>
+            SELECT ?s FROM <http://rdfportal.org/dataset/pdb>
+            WHERE { { ?s pdbo:struct_sheet_range.beg_seq_id ?o } UNION { ?s pdbo:struct_sheet_range.end_seq_id ?o } } LIMIT 1
 
   - id: xdb_go_labels
     intent: "cross-DB: PDB SIFTS GO segments → GO term labels via the co-hosted GO ontology graph (same endpoint, no federation)"
@@ -284,7 +417,7 @@ examples:
       GROUP BY ?go_iri
       ORDER BY DESC(?structures)
       LIMIT 10
-    verified: {min_rows: 10, has_values: ["GO_0004089", "carbonate dehydratase activity"], top: "GO_0004089 'carbonate dehydratase activity' 1226, GO_0016829 'lyase activity' 1225, GO_0046872 'metal ion binding' 1220", date: "2026-07-22"}
+    verified: {min_rows: 10, has_values: ["GO_0004089", "carbonate dehydratase activity"], top: "GO_0004089 'carbonate dehydratase activity' 1226, GO_0016829 'lyase activity' 1225, GO_0046872 'metal ion binding' 1220", date: "2026-12-28"}
     teaches: "The GO ontology is CO-HOSTED on the PDB endpoint. SIFTS pdbo:link_to_go emits obo-form IRIs (<…/obo/GO_NNNN>) that match rdfs:label in GRAPH <http://rdfportal.org/ontology/go> — a direct two-GRAPH join on one endpoint, no SERVICE and no TogoID. Same trick works for the co-hosted taxonomy/mesh/mondo/uberon graphs."
     traps_avoided:
       - "Use pdbo:link_to_go (obo <…/obo/GO_NNNN>) for the join, NOT the xref_db_acc literal (\"GO:0005344\") — the co-hosted GO graph keys terms by the obo IRI, so the literal string joins nothing."
@@ -297,7 +430,7 @@ schema_delta:
   - "Modified residues / PTMs: pdbo:has_pdbx_struct_mod_residueCategory/pdbo:has_pdbx_struct_mod_residue → .auth_comp_id (modified code), .parent_comp_id (unmodified parent)."
   - "Ligand binding sites: pdbo:has_struct_siteCategory/pdbo:has_struct_site → .pdbx_auth_comp_id (the bound ligand code, e.g. \"SO4\"), .details."
   - "cryo-EM detail beyond resolution: pdbo:em_3d_reconstruction.num_particles / .symmetry_type; pdbo:em_experiment.reconstruction_method (\"SINGLE PARTICLE\"|\"HELICAL\"|\"TOMOGRAPHY\")."
-  - "Free-text search is legitimate ONLY on pdbo:struct_keywords.pdbx_keywords and dc:title (unstructured). For anything with a controlled predicate (method, EC, organism, domain) prefer the typed route — it finds far more than the keyword field. Use FILTER(CONTAINS(LCASE(?t),…)); bif:contains times out on the category property-path chains here."
+  - "Free-text search is legitimate ONLY on pdbo:struct_keywords.pdbx_keywords and dc:title (unstructured). For anything with a controlled predicate (method, EC, organism, domain) prefer the typed route — it finds far more than the keyword field. Use FILTER(CONTAINS(LCASE(?t),…)), or bif:contains with the category path SPLIT into single triples: on a `/` path it is rejected with a compile error (SP031); split, it answers in under a second (2026-12-28)."
   - "Sequence: pdbo:has_entity_polyCategory/pdbo:has_entity_poly → .pdbx_seq_one_letter_code (one-letter sequence) + .type (e.g. \"polypeptide(L)\")."
 
 # ── id_join_map: how to anchor stably and cross to other resources. ──
@@ -312,8 +445,8 @@ id_join_map:
     mesh_mondo_uberon_cl: "~42 co-hosted ontology graphs are all GRAPH-joinable on this endpoint by their obo/purl IRIs"
   xrefs:                          # outbound IRIs carried on PDB nodes (bridge to other endpoints)
     uniprot:  "pdbo:link_to_uniprot → <http://purl.uniprot.org/uniprot/ACC> on struct_ref (~92%) AND residue-level on pdbx_sifts_unp_segments; query the SIB endpoint with these accessions (example uniprot_structures)"
-    enzyme:   "pdbo:link_to_enzyme → <http://purl.uniprot.org/enzyme/EC> on the entity (~45%; example ec_enum)"
-    pfam_interpro_cath_scop: "pdbo:link_to_pfam / link_to_interpro / link_to_cath / link_to_scop on SIFTS segments (78% of entries carry SIFTS)"
+    enzyme:   "pdbo:link_to_enzyme → <http://purl.uniprot.org/enzyme/EC> on the entity (45%; example ec_enum)"
+    pfam_interpro_cath_scop: "pdbo:link_to_pfam / link_to_interpro / link_to_cath / link_to_scop on SIFTS segments (77% of entries carry SIFTS)"
     doi_pubmed: "pdbo:link_to_doi (<http://doi.org/…>) + pdbo:link_to_pubmed (<http://rdf.ncbi.nlm.nih.gov/pubmed/PMID>) on the citation node"
     emdb_bmrb: "pdbo:database_2.database_id \"EMDB\" (cryo-EM map) / \"BMRB\" (NMR) with .database_code"
   bridged_via_togoid:             # UniProt full records / other RDF Portal DBs on OTHER endpoints
@@ -322,3 +455,4 @@ id_join_map:
 # ── byte-count footer (spec §5 item 7) ──
 # v2: `wc -c togo_mcp/data/mie/pdb.yaml` = 52122 bytes
 # v3: `wc -c benchmark/studies/redesign/mie_v3/pdb.yaml` = 23410 bytes → 55.1% smaller than v2.
+# 2026-12-28 revision (production-log analysis): examples 65.0% of served bytes (was 63.2%).

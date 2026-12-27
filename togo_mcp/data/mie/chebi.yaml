@@ -118,10 +118,48 @@ examples:
         FILTER(STRSTARTS(STR(?entity), "http://purl.obolibrary.org/obo/CHEBI_"))
       }
     verified: {n: 1669, date: "2026-10-09"}
-    teaches: "THE hierarchy enumeration route: rdfs:subClassOf+ from a parent CHEBI_ IRI reaches every descendant at any depth. Use it for 'all X-type chemicals' where X is a structural class (amino acid, lipid, steroid, alkaloid)."
+    teaches: "THE hierarchy enumeration route: rdfs:subClassOf+ from a parent CHEBI_ IRI reaches every descendant at any depth. Use it for 'all X-type chemicals' where X is a structural class (amino acid, lipid, steroid, alkaloid). Membership includes entries the ChEBI team has not checked, some wrong: see enum_curated_subclass."
     traps_avoided:
       - "rdfs:subClassOf (no +) reaches only DIRECT children and undercounts massively; the transitive + is mandatory to descend the tree."
       - "The FILTER(STRSTARTS … CHEBI_) drops OWL-restriction blank nodes and non-ChEBI superclasses that also match subClassOf+ — without it the count is inflated by anonymous nodes."
+
+  - id: enum_curated_subclass
+    intent: enumerate a class restricted to entries checked by the ChEBI curators (oboInOwl:inSubset 3_STAR), when class membership must be trusted
+    question: "How many monoterpenoids checked by the ChEBI curators are in ChEBI?"
+    complexity: aggregation
+    sparql: |
+      PREFIX obo: <http://purl.obolibrary.org/obo/>
+      PREFIX owl: <http://www.w3.org/2002/07/owl#>
+      PREFIX oboInOwl: <http://www.geneontology.org/formats/oboInOwl#>
+      SELECT (COUNT(DISTINCT ?entity) AS ?count)
+      FROM <http://rdf.ebi.ac.uk/dataset/chebi>
+      WHERE {
+        ?entity a owl:Class ; rdfs:subClassOf+ obo:CHEBI_25409 ;      # CHEBI:25409 = monoterpenoid
+                oboInOwl:inSubset <http://purl.obolibrary.org/obo/chebi/3_STAR> .
+      }
+    verified: {n: 314, date: "2026-12-26"}
+    teaches: "oboInOwl:inSubset carries the curation tier as an IRI: 3_STAR = checked by the ChEBI team, 2_STAR = annotated by a third party (submitters, imports), 1_STAR = preliminary. Use 3_STAR when a wrong member would change the answer; report both counts when completeness matters, because the filter also drops genuine members the ChEBI team has not checked yet."
+    traps_avoided:
+      - say: "Terpenoid classes contain SYNTHETIC DRUGS with no terpene origin, so 'is a monoterpenoid in ChEBI' does not show that a compound is a natural product. Cariporide (CHEBI_748287), reparixin (CHEBI_177765), mabuprofen (CHEBI_135015), avasimibe (CHEBI_177719) and pyrinoline (CHEBI_135675) all sit under monoterpenoid; all five are 2_STAR. Reported upstream (ebi-chebi/ChEBI#4651, which describes the same for sesquiterpenoid)."
+        check:
+          kind: count
+          date: "2026-12-26"
+          query: |
+            PREFIX obo: <http://purl.obolibrary.org/obo/>
+            SELECT (COUNT(DISTINCT ?e) AS ?n) FROM <http://rdf.ebi.ac.uk/dataset/chebi> WHERE {
+              VALUES ?e { obo:CHEBI_748287 obo:CHEBI_177765 obo:CHEBI_135015 obo:CHEBI_177719 obo:CHEBI_135675 }
+              ?e rdfs:subClassOf+ obo:CHEBI_25409 ;
+                 <http://www.geneontology.org/formats/oboInOwl#inSubset> <http://purl.obolibrary.org/obo/chebi/2_STAR> . }
+          expect: {value: 5, tolerance: 0}
+      - say: "Without the inSubset line the same class has 1,254 members: three quarters of it is not 3_STAR."
+        check:
+          kind: count
+          date: "2026-12-26"
+          query: |
+            PREFIX obo: <http://purl.obolibrary.org/obo/>
+            SELECT (COUNT(DISTINCT ?e) AS ?n) FROM <http://rdf.ebi.ac.uk/dataset/chebi> WHERE {
+              ?e a <http://www.w3.org/2002/07/owl#Class> ; rdfs:subClassOf+ obo:CHEBI_25409 . }
+          expect: {value: 1254, tolerance: 0.05}
 
   - id: enum_has_role
     intent: enumerate ALL chemicals bearing a biological ROLE via the RO_0000087 owl:Restriction (set-level ROUTE #2)
@@ -293,7 +331,6 @@ examples:
 schema_delta:
   - "Stable secondary key: oboInOwl:id is the 'CHEBI:NNNNN' string (always present); oboInOwl:hasAlternativeId holds merged/obsolete ChEBI IDs that redirect to this entity — search both when a given CHEBI id returns nothing."
   - "Definitions + synonyms: obo:IAO_0000115 (text definition, ~99%), oboInOwl:hasExactSynonym / hasRelatedSynonym (many per entity). Free text only — for name discovery use Virtuoso bif:contains on rdfs:label, then switch to the CHEBI_ IRI for real work."
-  - "Quality tier: oboInOwl:inSubset obo:chebi/3_STAR marks the highest-quality, manually curated entries (filter on it for a curated subset)."
   - "chemrof:monoisotopic_mass and chemrof:charge (xsd:integer, 0=neutral / signed for ions) exist on concrete stereoisomers; other relationship onProperty IRIs beyond those in examples: RO_0018038 has_functional_parent (20,167), BFO_0000051 has_part (4,107), RO_0018040 has_parent_hydride, RO_0018037 is_substituent_group_from."
 
 # ── id_join_map: how to anchor stably and cross to other resources. ──

@@ -13,6 +13,32 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+## [2.38.1] - 2026-12-28
+
+PATCH: no tool, parameter or return shape changed. Three MIE files are corrected, two of them from failed queries in
+the production log.
+
+### Added
+- **`chebi` MIE: how to enumerate a class by curation tier.** ChEBI's `monoterpenoid` class holds synthetic drugs
+  with no terpene origin (cariporide, reparixin, mabuprofen, avasimibe, pyrinoline), so counting or listing a
+  terpenoid class returned them as if they were natural products. The new example `enum_curated_subclass` keeps
+  only entries checked by the ChEBI team (`3_STAR`: 314 of 1,254 members), which excludes all five. Reported
+  upstream in ebi-chebi/ChEBI#4651.
+- **`pdb` MIE: residue ranges.** Author residue numbers (`*_auth_seq_id`) are strings, so comparing them with a
+  number returns 0 rows without an error. In the production log this accounts for 89 of the 110 `pdb` queries that
+  returned nothing. New gotcha `auth_seq_id_is_string` and example `secondary_structure_range` (helices and
+  strands overlapping a residue range).
+
+### Fixed
+- **`medgen` MIE: the disease-to-gene example used a predicate that covers 287 diseases.** `disease_genes` now uses
+  `obo:RO_0003302` (6,958 diseases), which returns NCBI Gene IRIs and symbols directly. In the production log, 18 of
+  33 queries using the old `mo:disease_has_associated_gene` pattern returned nothing.
+- **`pdb` MIE: two wrong warnings, and counts re-measured after an upstream reload** (255,508 to 259,308 entries).
+  It said cryo-EM entries have no `refine` node; 16% of them carry `refine.ls_d_res_high`, so reading EM resolution
+  there returns a plausible result that drops the other 84%. It also said `bif:contains` times out on the category
+  paths; it is a compile error on a `/` path, and the split form answers in under a second. Every falsifiable
+  gotcha and trap in the file now carries a `check:`.
+
 ## [2.38.0] - 2026-12-26
 
 <!-- whatsnew: 2026-12-26 | The <code>research-article-analysis</code> workflow is rewritten (2.0): it tests the premises a paper's conclusion depends on, with procedures for biochemistry, gene/variant–disease and drug–target claims, and writes each criterion before the query. -->
@@ -4425,7 +4451,8 @@ their own file. No tool-surface change; the served MIE/guide content is correcte
 _MIE database onboarding and revisions land continuously and are summarised per
 release above; see git history for the full detail._
 
-[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.38.0...HEAD
+[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.38.1...HEAD
+[2.38.1]: https://github.com/dbcls/togomcp/compare/v2.38.0...v2.38.1
 [2.38.0]: https://github.com/dbcls/togomcp/compare/v2.37.1...v2.38.0
 [2.37.1]: https://github.com/dbcls/togomcp/compare/v2.37.0...v2.37.1
 [2.37.0]: https://github.com/dbcls/togomcp/compare/v2.36.4...v2.37.0
