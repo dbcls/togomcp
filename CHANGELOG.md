@@ -13,6 +13,11 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+## [2.38.1] - 2026-12-28
+
+PATCH: no tool, parameter or return shape changed. Three MIE files are corrected, two of them from failed queries in
+the production log.
+
 ### Added
 - **`chebi` MIE: how to enumerate a class by curation tier.** ChEBI's `monoterpenoid` class holds synthetic drugs
   with no terpene origin (cariporide, reparixin, mabuprofen, avasimibe, pyrinoline), so counting or listing a
@@ -4446,7 +4451,8 @@ their own file. No tool-surface change; the served MIE/guide content is correcte
 _MIE database onboarding and revisions land continuously and are summarised per
 release above; see git history for the full detail._
 
-[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.38.0...HEAD
+[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.38.1...HEAD
+[2.38.1]: https://github.com/dbcls/togomcp/compare/v2.38.0...v2.38.1
 [2.38.0]: https://github.com/dbcls/togomcp/compare/v2.37.1...v2.38.0
 [2.37.1]: https://github.com/dbcls/togomcp/compare/v2.37.0...v2.37.1
 [2.37.0]: https://github.com/dbcls/togomcp/compare/v2.36.4...v2.37.0
