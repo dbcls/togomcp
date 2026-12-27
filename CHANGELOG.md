@@ -19,6 +19,20 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
   terpenoid class returned them as if they were natural products. The new example `enum_curated_subclass` keeps
   only entries checked by the ChEBI team (`3_STAR`: 314 of 1,254 members), which excludes all five. Reported
   upstream in ebi-chebi/ChEBI#4651.
+- **`pdb` MIE: residue ranges.** Author residue numbers (`*_auth_seq_id`) are strings, so comparing them with a
+  number returns 0 rows without an error. In the production log this accounts for 89 of the 110 `pdb` queries that
+  returned nothing. New gotcha `auth_seq_id_is_string` and example `secondary_structure_range` (helices and
+  strands overlapping a residue range).
+
+### Fixed
+- **`medgen` MIE: the disease-to-gene example used a predicate that covers 287 diseases.** `disease_genes` now uses
+  `obo:RO_0003302` (6,958 diseases), which returns NCBI Gene IRIs and symbols directly. In the production log, 18 of
+  33 queries using the old `mo:disease_has_associated_gene` pattern returned nothing.
+- **`pdb` MIE: two wrong warnings, and counts re-measured after an upstream reload** (255,508 to 259,308 entries).
+  It said cryo-EM entries have no `refine` node; 16% of them carry `refine.ls_d_res_high`, so reading EM resolution
+  there returns a plausible result that drops the other 84%. It also said `bif:contains` times out on the category
+  paths; it is a compile error on a `/` path, and the split form answers in under a second. Every falsifiable
+  gotcha and trap in the file now carries a `check:`.
 
 ## [2.38.0] - 2026-12-26
 

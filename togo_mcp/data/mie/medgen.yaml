@@ -31,13 +31,13 @@ base_uri: http://www.ncbi.nlm.nih.gov/medgen/  # NOTE the "www." — ClinVar use
 graphs:
   primary: http://rdfportal.org/dataset/medgen   # the ONLY graph declaring mo:ConceptID / mo:MGREL / mo:MGSAT
   co_hosted:                       # datasets sharing the ncbi endpoint. NONE inflate a medgen concept count;
-                                   # all three cross-DB examples GRAPH-pin, so there is no default-union bleed.
+                                   # all cross-DB examples GRAPH-pin, so there is no default-union bleed.
     clinvar:  "JOIN target — variants reference a medgen concept via dct:references→bnode→rdfs:seeAlso, but at the ncbi.nlm.nih.gov (no www) IRI; needs the namespace transform (example xdb_clinvar). Never re-types a medgen concept."
     pubtator_central: "JOIN target — Disease/Gene annotations key on identifiers.org/mesh IRIs; reach via the medgen mgconso→MeSH bridge WITH a second id.nlm.nih.gov→identifiers.org transform (example xdb_pubtator)."
     pubmed:   "JOIN target — article bibo:pmid + dct:title, terminal hop of the PubTator golden path."
-    ncbigene: "JOIN target, NOT inflation — dataset/medgen writes obo:RO_0003302 + rdfs:seeAlso onto the SAME identifiers.org/ncbigene/N IRIs NCBI Gene uses (5,111 carry obo:RO_0003302, of 17,785 such IRIs in dataset/medgen; 2026-10-27), but its predicate set is DISJOINT from dataset/ncbigene's and it adds no rdf:type there (re-probed 2026-10-27, ?p unbound over all 60 graphs: medgen writes only rdfs:seeAlso + obo:RO_0003302 on gene IRIs; `<ncbigene/7157> a ?t ; rdfs:label ?l` = 1 row unpinned, ×1.0; C0023467 / C0677776 resolve in dataset/medgen only). MedGen is the SOLE source of rdfs:seeAlso on a gene IRI."
+    ncbigene: "JOIN target, NOT inflation — dataset/medgen writes obo:RO_0003302 + rdfs:seeAlso onto the SAME identifiers.org/ncbigene/N IRIs NCBI Gene uses (5,111 carry obo:RO_0003302, of 17,785 such IRIs in dataset/medgen; 2026-10-27), but its predicate set is DISJOINT from dataset/ncbigene's and it adds no rdf:type there (re-probed 2026-10-27, ?p unbound over all 60 graphs: medgen writes only rdfs:seeAlso + obo:RO_0003302 on gene IRIs; `<ncbigene/7157> a ?t ; rdfs:label ?l` = 1 row unpinned, ×1.0; C0023467 / C0677776 resolve in dataset/medgen only). MedGen is the SOLE source of rdfs:seeAlso on a gene IRI. Re-probed 2026-12-28 on ncbigene/3845 + /2978: same result; example disease_genes returns 18 rows pinned and unpinned."
 
-entity_counts:                     # COUNT(DISTINCT), graph-pinned; verified 2026-10-27
+entity_counts:                     # COUNT(DISTINCT), graph-pinned; verified 2026-12-28 (unchanged since 2026-10-27)
   concepts:              239525    # mo:ConceptID (FROM the medgen graph)
   sty_T033_finding:      108271    # Finding
   sty_T047_disease:      66534     # Disease or Syndrome — the default "how many diseases" answer
@@ -48,8 +48,8 @@ global_gotchas:                    # the few that bite ANY query on this DB — 
   - id: direct_relationships
     say: >
       Concept↔concept relationships are exposed as DIRECT properties ON the ConceptID
-      (mo:manifestation_of, mo:isa, mo:disease_has_associated_gene, …) — simpler and faster than the
-      MGREL reification. Reach for MGREL (mo:cui1/cui2/rela/dct:source) ONLY when you need per-relationship
+      (mo:manifestation_of, mo:isa, …) — simpler and faster than the MGREL reification. Disease→gene is the
+      exception: that link sits on the NCBI Gene IRI, pointing AT the concept (example disease_genes). Reach for MGREL (mo:cui1/cui2/rela/dct:source) ONLY when you need per-relationship
       provenance. A naive MGREL-first query is slower and easy to get wrong.
   - id: mgconso_distinct
     say: >
@@ -81,7 +81,7 @@ global_gotchas:                    # the few that bite ANY query on this DB — 
 
 # ── examples: verified, executable atoms. ConceptID is the hub: dct:identifier = bare CUI, rdfs:label =
 #    preferred name, mo:sty = UMLS semantic type IRI, direct relationship predicates, mo:mgconso (xrefs),
-#    mo:mgsat (attributes). Gene-related objects are STUB IRIs with no label. ──
+#    mo:mgsat (attributes). Genes link IN via obo:RO_0003302. ──
 examples:
   - id: concept_lookup
     intent: core properties of concepts by IRI (the ConceptID hub)
@@ -137,25 +137,55 @@ examples:
       - "COUNT(DISTINCT ?concept), not COUNT(*): some concepts carry >1 mo:sty and would be double-counted (gotcha multiple_sty)."
 
   - id: disease_genes
-    intent: gene concepts of a disease via the direct predicate, plus the disease-CUI→NCBI-Gene TogoID trick
-    question: "What genes are associated with Acute myeloid leukemia (C0023467)?"
-    complexity: intermediate
+    intent: "genes of a disease, as NCBI Gene IRIs + symbols (cross-DB: medgen link → ncbigene label, same endpoint)"
+    question: "Which genes are associated with acute myeloid leukemia (C0023467) and cone dystrophy 3 (C1865869)?"
+    complexity: cross_db
+    endpoint_name: ncbi
     sparql: |
       PREFIX mo:   <http://med2rdf/ontology/medgen#>
+      PREFIX obo:  <http://purl.obolibrary.org/obo/>
       PREFIX dct:  <http://purl.org/dc/terms/>
       PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-      SELECT ?disease_label (COUNT(DISTINCT ?gene_iri) AS ?n_genes)
-      FROM <http://rdfportal.org/dataset/medgen>
+      SELECT ?cui ?disease_label ?gene ?symbol
       WHERE {
-        VALUES ?cui { "C0023467" }
-        ?disease a mo:ConceptID ; dct:identifier ?cui ;
-                 rdfs:label ?disease_label ; mo:disease_has_associated_gene ?gene_iri .
+        VALUES ?cui { "C0023467" "C1865869" }
+        GRAPH <http://rdfportal.org/dataset/medgen> {
+          ?disease a mo:ConceptID ; dct:identifier ?cui ; rdfs:label ?disease_label .
+          ?gene obo:RO_0003302 ?disease .      # the GENE is the subject
+        }
+        OPTIONAL { GRAPH <http://rdfportal.org/dataset/ncbigene> { ?gene rdfs:label ?symbol } }
       }
-      GROUP BY ?disease_label
-    verified: {row_count: 1, has_values: ["Acute myeloid leukemia", 28], disease_label: "Acute myeloid leukemia", n_genes: 28, date: "2026-09-14"}
-    teaches: "mo:disease_has_associated_gene links a disease ConceptID to gene-concept IRIs (28 for AML). To resolve real NCBI Gene IDs + symbols, do NOT SPARQL these objects: pass the DISEASE CUI to togoid_convertId(ids=['C0023467'], route='medgen,ncbigene') → 17 genes (KRAS 3845, NPM1 4869, RUNX1T1 861, …), verified 2026-10-27."
+      ORDER BY ?cui ?symbol
+    verified: {row_count: 18, has_values: ["KRAS", "NPM1", "RUNX1", "GUCA1A"], date: "2026-12-28", note: "17 genes for C0023467 + 1 (GUCA1A) for C1865869"}
+    teaches: "Disease→gene = ?gene obo:RO_0003302 ?disease (\"causes or contributes to condition\"): 7,546 links from 5,111 NCBI Gene IRIs to 6,958 concepts (2026-12-28). The subject is an identifiers.org/ncbigene/N IRI, so the symbol is one GRAPH hop away; keep that hop OPTIONAL (ncbigene/136932118, for C2940785, has no label and would vanish). Most linked concepts have one gene (6,760 of 6,958). Many concepts have no gene link at all; if a disease returns nothing, try its MGSAT GENESYMBOL (example mgsat_attributes)."
     traps_avoided:
-      - "The mo:disease_has_associated_gene objects are STUB IRIs (…/medgen/C1333922): ?gene rdfs:label is always empty, and passing the stub CUI to TogoID gives source=0/target=0. Return the IRIs as-is, or route the DISEASE CUI (not the stub) through TogoID. Note the two counts differ (28 stub IRIs vs 17 TogoID genes) — different aggregations."
+      - say: "Do NOT use the inviting mo:disease_has_associated_gene: it covers only 287 concepts, 1/24 of the 6,958 above, so most diseases silently return 0 rows."
+        check:
+          kind: ratio
+          date: "2026-12-28"
+          numerator: |
+            PREFIX obo: <http://purl.obolibrary.org/obo/>
+            SELECT (COUNT(DISTINCT ?c) AS ?n) FROM <http://rdfportal.org/dataset/medgen> WHERE { ?g obo:RO_0003302 ?c }
+          denominator: |
+            PREFIX mo: <http://med2rdf/ontology/medgen#>
+            SELECT (COUNT(DISTINCT ?c) AS ?n) FROM <http://rdfportal.org/dataset/medgen> WHERE { ?c mo:disease_has_associated_gene ?g }
+          expect: {ratio: 24.2, tolerance: 0.1}
+      - say: "Its objects are also dead ends: STUB concept IRIs (…/medgen/C1333922) with no rdfs:label, which TogoID cannot convert either."
+        check:
+          kind: absent
+          date: "2026-12-28"
+          query: |
+            PREFIX mo: <http://med2rdf/ontology/medgen#>
+            PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+            SELECT ?g FROM <http://rdfportal.org/dataset/medgen> WHERE { ?c mo:disease_has_associated_gene ?g . ?g rdfs:label ?l } LIMIT 1
+      - say: "Written disease-first (?disease obo:RO_0003302 ?gene) the link matches nothing."
+        check:
+          kind: zero_rows
+          date: "2026-12-28"
+          query: |
+            PREFIX obo: <http://purl.obolibrary.org/obo/>
+            PREFIX mo: <http://med2rdf/ontology/medgen#>
+            SELECT ?c FROM <http://rdfportal.org/dataset/medgen> WHERE { ?c a mo:ConceptID ; obo:RO_0003302 ?g } LIMIT 1
 
   - id: concept_xrefs
     intent: all external-database cross-references for a concept (mgconso → seeAlso, DISTINCT mandatory)
@@ -223,7 +253,7 @@ examples:
     verified: {row_count: 3, has_values: ["NCBI_OMIM", "GENESYMBOL"], date: "2026-07-22", rows: "GENESYMBOL=MYO9A, GENESYMBOL=CMS24, NCBI_OMIM=618198"}
     teaches: "MGSAT attribute blank nodes: rdfs:label = attribute NAME, rdf:value = attribute VALUE. Filter by name with VALUES ?attr_name. Common names: GENESYMBOL, NCBI_OMIM, TERMUI, NCBI_ALTERNATE_ID, NCBI_BOOKSHELF_CITED_PMID, NCBI_GTR_TEST_ID, MIMTYPE, NEOPLASTIC_STATUS."
     traps_avoided:
-      - say: "mo:atn / mo:atv (old UMLS-style names) DO NOT EXIST — they return 0 rows silently. Use rdfs:label + rdf:value (gotcha mgsat_property_names)."
+      - say: "mo:atn / mo:atv (old UMLS-style names) DO NOT EXIST — they return 0 rows silently. Use rdfs:label + rdf:value."
         check:
           kind: absent
           date: "2026-10-27"
@@ -324,7 +354,7 @@ id_join_map:
     clinvar:  "med2rdf:Disease → dct:references → bnode rdfs:seeAlso → the NO-www concept IRI; transform REPLACE('www.ncbi'→'ncbi') (example xdb_clinvar)"
     pubtator_central: "mo:mgconso → rdfs:seeAlso id.nlm.nih.gov/mesh/D… then REPLACE→identifiers.org/mesh/ to match PubTator oa:hasBody (example xdb_pubtator)"
     pubmed:   "terminal hop of the PubTator path: ?article bibo:pmid ?pmid ; dct:title ?title"
-    ncbigene: "dataset/medgen writes obo:RO_0003302 + rdfs:seeAlso on identifiers.org/ncbigene/N IRIs (disjoint from ncbigene's own predicates — join, not inflation)"
+    ncbigene: "?gene obo:RO_0003302 ?concept on identifiers.org/ncbigene/N IRIs → rdfs:label (symbol) in dataset/ncbigene (example disease_genes)"
   xrefs:                          # outbound cross-references via mo:mgconso → rdfs:seeAlso — DISTINCT concepts carrying ≥1, of 239,525 (2026-10-27).
                                   # The previous figures (MeSH ~80%, MONDO ~70%, HPO ~40%) were never measured and were 5-11x too high.
     snomedct: "purl.bioontology.org/ontology/SNOMEDCT/… (120,988 = 50.5%)"
@@ -335,10 +365,11 @@ id_join_map:
     mesh:     "id.nlm.nih.gov/mesh/D… (17,157 = 7.2%) — the PubTator bridge's only entry point (example xdb_pubtator)"
     orphanet: "www.orpha.net/ORDO/Orphanet_… (9,013 = 3.8%)"
   bridged_via_togoid:             # NOT a direct graph join — use togoid_convertId on the DISEASE CUI
-    - "medgen,ncbigene — pass the DISEASE ConceptID CUI (NOT the mo:disease_has_associated_gene stub CUI, which gives source=0) to togoid_convertId(route='medgen,ncbigene'); C0023467 → 17 NCBI Gene IDs (verified 2026-10-27). A disease-CUI→gene aggregation, unrelated to the intermediate stub CUIs."
+    - "medgen,ncbigene — togoid_convertId(ids=['C0023467'], route='medgen,ncbigene') gives the same 17 genes as example disease_genes; use it to go on to other ID types."
 
 # ── byte-count footer (spec §5 item 7) ──
 # v2: `wc -c togo_mcp/data/mie/medgen.yaml` = 36220 bytes
 # v3: `wc -c benchmark/studies/redesign/mie_v3/medgen.yaml` = 21993 bytes → 39.3% smaller than v2.
 # 2026-10-27 re-measure (#276): ~25.3k chars served; examples 68.3% (was 69.8%) — examples +345 B (one checked
 # trap on xdb_pubtator), header +558 B (exact xref coverage, relabelled predicate roster, checks).
+# 2026-12-28 revision (production-log analysis): examples 69.5% of served bytes (was 69.0%).
