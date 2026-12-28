@@ -13,6 +13,14 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+### Fixed
+- **Nine MIE examples now name the graphs they read** (`pubmed` 5, `uniprot` 2, `pubchem` 2). They returned correct
+  results without a pin, but an agent that copies an unpinned example and changes it can silently pick up rows from
+  other databases on the endpoint. Results are unchanged. Three of them need two graphs, and say so: with the main
+  graph alone, the UniProt variant query loses every disease name and the PubChem descriptor queries return nothing.
+- **`pubchem` MIE: `separate_graphs` said that omitting the graph pin returns nothing.** It does not; pinning only
+  some of the graphs a query needs does. The entry now says that and has a check.
+
 ## [2.39.0] - 2026-12-28
 
 <!-- whatsnew: 2026-12-28 | Two ontology tools: <code>search_ontology_term</code> finds term IDs by name, in English or Japanese, and <code>expand_ontology_term</code> lists every term below one, for 21 ontologies (GO, MONDO, HP, ChEBI, UBERON, NANDO and more). If your client does not show them, refresh or reconnect the connector. -->
