@@ -13,6 +13,10 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+## [2.40.0] - 2026-12-28
+
+MINOR: `run_sparql` gains a note on some results. No tool, parameter or return shape changed.
+
 ### Added
 - **`run_sparql` says when a query named no graph.** Such a query reads every graph on the endpoint, so its rows can be
   inflated or belong to another database, with no error: counting GO terms by label gives 2.84 times the right number.
@@ -4500,7 +4504,8 @@ their own file. No tool-surface change; the served MIE/guide content is correcte
 _MIE database onboarding and revisions land continuously and are summarised per
 release above; see git history for the full detail._
 
-[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.39.0...HEAD
+[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.40.0...HEAD
+[2.40.0]: https://github.com/dbcls/togomcp/compare/v2.39.0...v2.40.0
 [2.39.0]: https://github.com/dbcls/togomcp/compare/v2.38.1...v2.39.0
 [2.38.1]: https://github.com/dbcls/togomcp/compare/v2.38.0...v2.38.1
 [2.38.0]: https://github.com/dbcls/togomcp/compare/v2.37.1...v2.38.0
