@@ -11,7 +11,7 @@ IRIs, known-hard query patterns) is reference file `troubleshooting.md`.
 | **Count inflated** (2×, 4×, 8×) — or right but unproven | Co-tenancy. `GRAPH ?g` the pattern with its subject bound: >1 graph → re-declared; none of yours → foreign predicate, i.e. a silent intersection. Pin **every** pattern. `DISTINCT` hides it, doesn't fix it. |
 | TogoID empty | Check ID format with `togoid_getDataset(src)`. |
 | ≥15 tool calls, no answer | Synthesize from partial data. Partial + honest > wrong + exhaustive. |
-| OLS4 / PubMed unavailable | → `search_mesh_descriptor` / `ncbi_esearch`. |
+| OLS4 / PubMed unavailable | → `search_ontology_term` (MeSH: `search_mesh_descriptor`) / `ncbi_esearch`. |
 | **A tool named in this guide is absent from your tool list** (canaries: `expand_ontology_term`, `get_workflow`) — or a tool you call returns "unknown tool" (`find_databases`, `list_categories`), or a result ends with a `[TogoMCP notice]` that the name you called is outdated | Your MCP client cached the tool list when the connector was added and has not refetched it. The fix is on the user's side: the TogoMCP app must be updated in their client. In ChatGPT that is an admin task on Business (recreate and republish the app) and Enterprise/Edu (Action control → Refresh, then enable the new tools); on Pro, delete and recreate the TogoMCP plugin. Common with ChatGPT, which freezes the tool list — some clients are running lists months stale. Retrying the missing name returns the same error, and no other tool stands in for it. **Databases are unaffected**: the catalog in this guide is served live, so any database key listed there works even when your cached tool schema does not name it. |
 
 ---

@@ -122,6 +122,7 @@ Sorted by role, the TogoMCP tools look like this. **Once you understand this thr
 | `search_pdb_entity` | description of a structure → PDB ID |
 | `search_mesh_descriptor` | disease name → MeSH descriptor |
 | `search_reactome_entity` / `search_rhea_entity` | pathway name, reaction → ID |
+| `search_ontology_term` | ontology term name (English or Japanese) → term ID |
 | `expand_ontology_term` | ontology term ID → every term below it (kinds, or kinds and parts) |
 | `togoid_identifyId` | an ID of unknown origin → which DB it belongs to |
 | `togoid_convertId` | **ID → ID in another DB** |

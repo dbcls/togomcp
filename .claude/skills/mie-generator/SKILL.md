@@ -46,7 +46,7 @@ Before discovery, the target database must be an entry under `databases:` in `./
 3. **Derive the entry:**
    - key — canonical slug from the page (lowercase; strip spaces, dots, dashes).
    - `endpoint` — the endpoint group: the URL path component of the provider's SPARQL URL (e.g. `https://rdfportal.org/ebi/sparql` → `ebi`). It must be a key under `endpoints:`; if the provider is new, add it there too (`url`, optional `note`).
-   - `search` — **default to `sparql`**. Other valid values: a dedicated tool like `search_uniprot_entity`, an OLS4 path like `OLS4:searchClasses`, or `ncbi_esearch`. This requires human knowledge of which client tool fits — *tell the user the default and offer to override*. If unsure, leave as `sparql`; the user can edit later.
+   - `search` — **default to `sparql`**. Other valid values: a dedicated tool like `search_uniprot_entity`, `search_ontology_term` (ontologies in `_ONTOLOGIES`, `togo_mcp/ontology.py`), or `ncbi_esearch`. This requires human knowledge of which client tool fits — *tell the user the default and offer to override*. If unsure, leave as `sparql`; the user can edit later.
    - `summary` — what the database holds, at most 70 characters, phrased to tell it apart from its neighbours (it is shown in the Usage Guide catalog and on the `database` parameter). Draft it now; revise after Phase 2 if discovery shows otherwise.
    - `intro_page: false` only if the user says the database should not get a card on the intro page.
 
@@ -221,7 +221,7 @@ Note also that bnode shapes reached via different parent classes may differ in s
 
 #### 2d. Anchor IRIs via search tools — and resolve opaque IRIs back to labels
 
-If the database has a dedicated search tool (`search_uniprot_entity`, `search_chembl_molecule`, `search_chembl_target`, `search_pdb_entity`, `search_reactome_entity`, `search_rhea_entity`, `search_mesh_descriptor`, `OLS4:searchClasses`, `ncbi_esearch`), use it to turn human-readable terms ("TP53", "tumor protein p53", "kinase activity") into specific IRIs. Then DESCRIBE those IRIs to learn the canonical predicate names. This is the fastest path from "I know what concept I'm looking for" to "I have a structured-IRI query that works."
+If the database has a dedicated search tool (`search_uniprot_entity`, `search_chembl_molecule`, `search_chembl_target`, `search_pdb_entity`, `search_reactome_entity`, `search_rhea_entity`, `search_mesh_descriptor`, `search_ontology_term`, `ncbi_esearch`), use it to turn human-readable terms ("TP53", "tumor protein p53", "kinase activity") into specific IRIs. Then DESCRIBE those IRIs to learn the canonical predicate names. This is the fastest path from "I know what concept I'm looking for" to "I have a structured-IRI query that works."
 
 If no search tool exists (BRENDA, BacDive, MediaDive, SuperCon, Glycosmos, NIMS): generate a short `bif:contains` (Virtuoso) probe to find one example, DESCRIBE it, and pivot to typed-predicate queries from there. If a text-search example survives into the file at all, state in its `teaches` line (in one sentence) why no structured alternative existed.
 

@@ -187,7 +187,7 @@ TogoMCP works on its own, but using it together with the following widens what y
 | **OLS4** (EMBL-EBI) | `https://www.ebi.ac.uk/ols4/mcp` | exploring ontology terms and hierarchies |
 | **PubDictionaries** | `https://pubdictionaries.org/mcp` | natural-language labels → ontology IDs |
 
-The typical combination is "settle the canonical term ID in OLS4 → query with that ID in TogoMCP." Chapter 6 shows why that order works.
+For the main ontologies TogoMCP can look up term IDs itself (`search_ontology_term`, Chapter 3). OLS4 helps with the many others: "settle the canonical term ID in OLS4 → query with that ID in TogoMCP." Chapter 6 shows why that order works.
 
 ---
 

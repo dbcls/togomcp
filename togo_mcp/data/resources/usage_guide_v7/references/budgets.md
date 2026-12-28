@@ -10,8 +10,8 @@ The budget table itself is in the core guide.
 - **Tier 3 (<17.0):** `search_rhea_entity` · `ncbi_esummary` · `search_reactome_entity` · `search_uniprot_entity` · `togoid_convertId`
 
 Tiers rank by the *questions* a tool tends to appear on as much as the tool itself — treat as a
-soft prior, not a ban. If `OLS:*` or `PubMed:*` unavailable, substitute `search_mesh_descriptor` /
-`ncbi_esearch`. Use `togoid_getAllRelation` for discovery; `togoid_getRelation` only to confirm a
+soft prior, not a ban. If `OLS:*` or `PubMed:*` unavailable, substitute `search_ontology_term` (MeSH:
+`search_mesh_descriptor`) / `ncbi_esearch`. Use `togoid_getAllRelation` for discovery; `togoid_getRelation` only to confirm a
 known route.
 
 > Budgets + tiers derived from the v3 equivalence run (100 questions × 3, 2026-07, refusal cells

@@ -10,7 +10,8 @@ Score peaks at ≤10 tool calls and 1–3 SPARQL, then declines steadily (21+ ca
 the sweet spot; ≥3 **consecutive** run_sparql ≈ **−1.1** vs ≤2). With STEP 0 now a no-tool catalog
 scan, a compliant flow is typically MIE + 1–3 SPARQL (+ one grounding search) — aim low.
 
-If `OLS:*` or `PubMed:*` unavailable, substitute `search_mesh_descriptor` / `ncbi_esearch`.
+Ontology term name → ID: `search_ontology_term(ontology, query)`; MeSH: `search_mesh_descriptor`.
+If `PubMed:*` is unavailable, substitute `ncbi_esearch`.
 (Tool tiers and the provenance of these numbers: reference file `budgets.md`.)
 
 ---

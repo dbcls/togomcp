@@ -34,7 +34,7 @@
 | Aggregate returns a suspicious 0 or round number | Empty/abridged `VALUES` block — valid SPARQL, wrong answer. Repopulate from a live query. |
 | TogoID empty | Check ID format with `togoid_getDataset(src)`. |
 | ≥15 tool calls, no answer | Synthesize from partial data. Partial + honest > wrong + exhaustive. |
-| OLS4 / PubMed unavailable | → `search_mesh_descriptor` / `ncbi_esearch`. |
+| OLS4 / PubMed unavailable | → `search_ontology_term` (MeSH: `search_mesh_descriptor`) / `ncbi_esearch`. |
 
 
 The stale-tool-list row (a tool named in the guide is missing from your tool list) lives in the core guide, because a client that needs it cannot fetch this file.

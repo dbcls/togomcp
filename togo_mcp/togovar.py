@@ -781,7 +781,7 @@ async def search_disease(
     But a broad/parent MONDO ID still WORKS as a `disease_id` in `search_variant`
     even when unlisted here — the variant search resolves it via MONDO descendant
     expansion (MONDO_0007254 -> ~28,000 variants). So if you know or can resolve
-    the canonical MONDO ID (e.g. via OLS4 or the `mondo` RDF database), pass it
+    the canonical MONDO ID (e.g. via search_ontology_term), pass it
     straight to `search_variant`; do not assume this resolver is exhaustive.
 
     Args:
