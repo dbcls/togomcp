@@ -13,6 +13,12 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+## [2.39.0] - 2026-12-28
+
+<!-- whatsnew: 2026-12-28 | Two ontology tools: <code>search_ontology_term</code> finds term IDs by name, in English or Japanese, and <code>expand_ontology_term</code> lists every term below one, for 21 ontologies (GO, MONDO, HP, ChEBI, UBERON, NANDO and more). If your client does not show them, refresh or reconnect the connector. -->
+
+MINOR: two new tools for ontology terms. No existing tool, parameter or return shape changed.
+
 ### Added
 - **`expand_ontology_term`: every term below an ontology term, in one call.** Covers 21 ontologies on RDF Portal
   (GO, MONDO, ChEBI, HP, UBERON, CL, EFO and others). `relation="is_a_part_of"` also follows `part_of`, which a
@@ -4478,7 +4484,8 @@ their own file. No tool-surface change; the served MIE/guide content is correcte
 _MIE database onboarding and revisions land continuously and are summarised per
 release above; see git history for the full detail._
 
-[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.38.1...HEAD
+[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.39.0...HEAD
+[2.39.0]: https://github.com/dbcls/togomcp/compare/v2.38.1...v2.39.0
 [2.38.1]: https://github.com/dbcls/togomcp/compare/v2.38.0...v2.38.1
 [2.38.0]: https://github.com/dbcls/togomcp/compare/v2.37.1...v2.38.0
 [2.37.1]: https://github.com/dbcls/togomcp/compare/v2.37.0...v2.37.1
