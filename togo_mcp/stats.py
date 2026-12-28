@@ -109,6 +109,8 @@ _TOOL_BACKEND: dict[str, tuple[str, str]] = {
     "run_sparql": ("sparql", "SPARQL endpoint"),
     "get_graph_list": ("sparql", "SPARQL endpoint"),
     "search_chembl_id_lookup": ("sparql", "ChEMBL on RDF Portal"),
+    "search_ontology_term": ("sparql", "RDF Portal; PubDictionaries when no exact match"),
+    "expand_ontology_term": ("sparql", "ontology graphs on RDF Portal"),
     "search_chembl_target": ("sparql", "ChEMBL on RDF Portal"),
     "search_chembl_molecule": ("sparql", "ChEMBL on RDF Portal (SMILES: EBI REST)"),
     "get_compound_attributes_from_pubchem": ("internal", "TogoDX SPARQList"),

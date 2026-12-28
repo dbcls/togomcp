@@ -13,6 +13,16 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+### Added
+- **`expand_ontology_term`: every term below an ontology term, in one call.** Covers 21 ontologies on RDF Portal
+  (GO, MONDO, ChEBI, HP, UBERON, CL, EFO and others). `relation="is_a_part_of"` also follows `part_of`, which a
+  single SPARQL query cannot do: the property path exceeds Virtuoso's memory limit. The difference is large and
+  silent: "brain" has 4 descendants by `is_a`, none of them a brain part, and 2,018 with `part_of`. An `is_a` call
+  says so in `note` when it leaves parts out. Results are paged and never cut without saying so; an obsolete term
+  is an error that names its replacement. The Usage Guide's stale-tool-list check now looks for this tool.
+- **`ontology` MIE: `FILTER(isIRI(...))` on a `subClassOf+` path.** It fails with HTTP 500 alone, and inside a
+  `UNION` the error is swallowed and the answer is 0 (2,084 expected).
+
 ## [2.38.1] - 2026-12-28
 
 PATCH: no tool, parameter or return shape changed. Three MIE files are corrected, two of them from failed queries in
