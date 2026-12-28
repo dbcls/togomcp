@@ -5,6 +5,11 @@
 
 **ENUMERATION** (2–3 SPARQL) — + exploratory SPARQL LIMIT 10 → comprehensive COUNT.
 Cross-DB: add `togoid_getAllRelation` early → `togoid_convertId` → SPARQL on target.
+"Every kind of X" (GO, disease, phenotype, anatomy, cell type): `search_ontology_term(ontology,
+query)` turns the name (English or Japanese) into a term ID, then `expand_ontology_term(term)`
+returns the complete descendant set, plus a `sparql_pattern` to join on the same endpoint.
+Anatomy, cell components and processes usually need `relation="is_a_part_of"`: `is_a` alone
+finds no part of the brain. A question about one exact term needs no expansion.
 
 **COMPARATIVE** (3–4 SPARQL) — enumerate ALL categories in one `GROUP BY ORDER BY DESC`.
 Never search one category and declare it the winner.

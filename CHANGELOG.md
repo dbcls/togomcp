@@ -13,6 +13,39 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+## [2.39.0] - 2026-12-28
+
+<!-- whatsnew: 2026-12-28 | Two ontology tools: <code>search_ontology_term</code> finds term IDs by name, in English or Japanese, and <code>expand_ontology_term</code> lists every term below one, for 21 ontologies (GO, MONDO, HP, ChEBI, UBERON, NANDO and more). If your client does not show them, refresh or reconnect the connector. -->
+
+MINOR: two new tools for ontology terms. No existing tool, parameter or return shape changed.
+
+### Added
+- **`expand_ontology_term`: every term below an ontology term, in one call.** Covers 21 ontologies on RDF Portal
+  (GO, MONDO, ChEBI, HP, UBERON, CL, EFO and others). `relation="is_a_part_of"` also follows `part_of`, which a
+  single SPARQL query cannot do: the property path exceeds Virtuoso's memory limit. The difference is large and
+  silent: "brain" has 4 descendants by `is_a`, none of them a brain part, and 2,018 with `part_of`. An `is_a` call
+  says so in `note` when it leaves parts out. Results are paged and never cut without saying so; an obsolete term
+  is an error that names its replacement. The Usage Guide's stale-tool-list check now looks for this tool.
+- **`search_ontology_term`: a name in, current ontology term IDs out**, for the same 21 ontologies. It looks for an
+  equal label or synonym in the ontology's own graph on RDF Portal, so new terms are found and obsolete ones left
+  out, and asks [PubDictionaries](https://pubdictionaries.org) only when nothing is equal, which catches inflected
+  names ("kidneys"). Japanese names are translated first; NANDO is searched in Japanese directly. Each result says
+  which kind of name matched, and `note` says when several terms tie. Misspelled names are not matched. The server
+  now needs outbound access to `pubdictionaries.org`; without it, exact English names still work.
+- **`ontology` MIE: `FILTER(isIRI(...))` on a `subClassOf+` path.** It fails with HTTP 500 alone, and inside a
+  `UNION` the error is swallowed and the answer is 0 (2,084 expected).
+
+### Changed
+- **Term lookup no longer points at OLS4, which needs a second MCP server.** The registry's search route for `go`,
+  `mondo`, `chebi`, `ontology`, `gwascatalog` and `nando`, the Usage Guide, eight MIE files and the TogoVar and
+  PubCaseFinder messages now name `search_ontology_term` or `expand_ontology_term`. For `nando` the MIE had said
+  that no search tool exists.
+
+### Fixed
+- **`cellosaurus` MIE: wrong example of a sub-part.** It named bronchus as a part of lung, but UBERON does not place it
+  there, so expanding lung never finds it. The entry now gives brain, where it matters: 908 cancer cell lines by the
+  exact term, 1,575 with its parts.
+
 ## [2.38.1] - 2026-12-28
 
 PATCH: no tool, parameter or return shape changed. Three MIE files are corrected, two of them from failed queries in
@@ -4451,7 +4484,8 @@ their own file. No tool-surface change; the served MIE/guide content is correcte
 _MIE database onboarding and revisions land continuously and are summarised per
 release above; see git history for the full detail._
 
-[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.38.1...HEAD
+[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.39.0...HEAD
+[2.39.0]: https://github.com/dbcls/togomcp/compare/v2.38.1...v2.39.0
 [2.38.1]: https://github.com/dbcls/togomcp/compare/v2.38.0...v2.38.1
 [2.38.0]: https://github.com/dbcls/togomcp/compare/v2.37.1...v2.38.0
 [2.37.1]: https://github.com/dbcls/togomcp/compare/v2.37.0...v2.37.1

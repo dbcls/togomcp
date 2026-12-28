@@ -254,7 +254,7 @@ def _normalize_hpo_ids(value: str | list[str]) -> list[str]:
         raise ValueError(
             "Missing phenotypes. Pass HPO IDs via `hpo_ids`, e.g. "
             "['HP:0001166', 'HP:0001083']. Resolve phenotype names to HPO IDs first "
-            "(OLS4, or run_sparql on database='ontology' / 'pubcasefinder')."
+            "(search_ontology_term with ontology='HP')."
         )
     out: list[str] = []
     bad: list[str] = []
@@ -484,8 +484,8 @@ async def rank_by_phenotypes(
     if not known:
         raise ValueError(
             f"None of {ids} is a phenotype PubCaseFinder knows (obsolete or nonexistent "
-            "HPO IDs), so the ranking would be empty. Look up current IDs (OLS4 'hp', or "
-            "run_sparql on database='ontology') and do not retry the same IDs."
+            "HPO IDs), so the ranking would be empty. Look up current IDs "
+            "(search_ontology_term with ontology='HP') and do not retry the same IDs."
         )
 
     ranking = await _ranking(target, known)

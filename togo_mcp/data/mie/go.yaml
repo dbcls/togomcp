@@ -104,7 +104,7 @@ global_gotchas:                    # the few that bite ANY query on this DB — 
 #    IAO_0000115 definition ~100% on active terms; hierarchy is a DAG (multiple parents) via rdfs:subClassOf. ──
 examples:
   - id: term_by_iri
-    intent: full property dump for a known GO term (the direct-IRI lookup — fastest, after an OLS4 keyword search)
+    intent: full property dump for a known GO term (the direct-IRI lookup — fastest, after search_ontology_term)
     question: "What are the label, namespace, definition, and parents of GO:0004672?"
     complexity: basic
     sparql: |
@@ -114,7 +114,7 @@ examples:
       WHERE { obo:GO_0004672 ?property ?value . }
       LIMIT 50
     verified: {row_count: 36, has_values: ["protein kinase activity", "molecular_function"], label: "protein kinase activity", namespace: "molecular_function", distinct_predicates: 12, date: "2026-09-14"}
-    teaches: "Once you have the IRI (from OLS4:searchClasses or a cross-ref), a bare ?property ?value dump returns everything: rdfs:label, oboinowl:id 'GO:0004672', IAO_0000115 definition, hasOBONamespace, subClassOf parents, synonyms, hasDbXref, inSubset. Cheapest possible lookup."
+    teaches: "Once you have the IRI (from search_ontology_term or a cross-ref), a bare ?property ?value dump returns everything: rdfs:label, oboinowl:id 'GO:0004672', IAO_0000115 definition, hasOBONamespace, subClassOf parents, synonyms, hasDbXref, inSubset. Cheapest possible lookup."
 
   - id: enum_namespace              # ELEVATED aggregation — set-level route #1 (the 3-value controlled vocabulary)
     intent: count ALL active terms in each GO domain via the typed namespace predicate (NOT text search)
@@ -173,9 +173,9 @@ examples:
       }
       LIMIT 100
     verified: {min_rows: 100, descendant_count: 347, date: "2026-07-22", note: "COUNT(DISTINCT) form over the full subtree = 347 descendants of GO:0016301"}
-    teaches: "rdfs:subClassOf+ (transitive) from a PARENT IRI is THE route for 'all terms under concept X' — the complete subtree, not the handful of hits a label search returns. Discover the parent IRI once (OLS4/xref), then expand it. subClassOf* (with *) includes the parent itself; + excludes it."
+    teaches: "rdfs:subClassOf+ (transitive) from a PARENT IRI is THE route for 'all terms under concept X' — the complete subtree, not the handful of hits a label search returns. Discover the parent IRI once (search_ontology_term/xref), then expand it. subClassOf* (with *) includes the parent itself; + excludes it."
     traps_avoided:
-      - "CIRCULAR REASONING: never load individual OLS4 search hits into VALUES and COUNT them — that just re-counts the hits you already had, bounded by the search LIMIT. Anchor on the parent IRI and let subClassOf+ reach the full set."
+      - "CIRCULAR REASONING: never load individual text-search hits into VALUES and COUNT them — that just re-counts the hits you already had, bounded by the search LIMIT. Anchor on the parent IRI and let subClassOf+ reach the full set."
       - say: "Several parents at once: VALUES ?root {obo:GO_0016301 obo:GO_0016791} alone before `?d rdfs:subClassOf+ ?root` is rejected with 'transitive start not given' (HTTP 500). Add a triple on the root (`?root a owl:Class .`) and it runs (517 distinct descendants for those two)."
         check:
           kind: error

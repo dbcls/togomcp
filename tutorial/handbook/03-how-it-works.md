@@ -121,6 +121,8 @@ TogoMCP のツールを役割で分けると、こうなります。**この 3 �
 | `search_pdb_entity` | 構造の説明 → PDB ID |
 | `search_mesh_descriptor` | 疾患名 → MeSH ディスクリプタ |
 | `search_reactome_entity` / `search_rhea_entity` | パスウェイ名・反応 → ID |
+| `search_ontology_term` | オントロジーの用語名（英語・日本語）→ 用語 ID |
+| `expand_ontology_term` | オントロジーの用語 ID → その下位語すべて（種類、または種類と部分） |
 | `togoid_identifyId` | 出どころの分からない ID → どの DB の ID か |
 | `togoid_convertId` | **ID → 別 DB の ID** |
 | `ncbi_esearch` / `ncbi_esummary` / `ncbi_efetch` | NCBI 各種 |

@@ -196,6 +196,18 @@ examples:
             SELECT (COUNT(DISTINCT ?term) AS ?n) WHERE { GRAPH <http://rdfportal.org/ontology/cl> {
               VALUES ?anchor { obo:CL_0000624 obo:CL_0000809 }
               ?term rdfs:subClassOf* ?anchor . } }
+      - say: "FILTER(isIRI(?term)) breaks the path: with no other triple on ?term it fails with 'transitive start not given' (HTTP 500), and inside a UNION that error is swallowed, so HP_0001626 + CL_0000738 return 0 instead of 2,084. Leave isIRI() out, or keep a triple on ?term (`?term a owl:Class`)."
+        check:
+          kind: count
+          date: "2026-12-28"
+          query: |
+            PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+            PREFIX obo: <http://purl.obolibrary.org/obo/>
+            SELECT (COUNT(DISTINCT ?term) AS ?n) WHERE {
+              { GRAPH <http://rdfportal.org/ontology/hp> { ?term rdfs:subClassOf+ obo:HP_0001626 . FILTER(isIRI(?term)) } }
+              UNION
+              { GRAPH <http://rdfportal.org/ontology/cl> { ?term rdfs:subClassOf+ obo:CL_0000738 . FILTER(isIRI(?term)) } } }
+          expect: {value: 0}
       - "COUNT(*) instead of COUNT(DISTINCT) reports 1,483 — a DAG over-count that also distorts per-term rankings when joined to data (gotcha graph_pin / see xdb_eco_glycosmos)."
 
   - id: part_of_partonomy
@@ -220,7 +232,16 @@ examples:
     teaches: "TWO hierarchy predicates coexist. In UBERON/FMA/PO anatomical containment is asserted as an owl:Restriction on BFO_0000050 (part_of) BNODE — NOT as subClassOf. subClassOf means 'is a KIND of', part_of means 'is PART of'. Match the bnode restriction inline. This is the second first-class enumeration route (§4.4)."
     traps_avoided:
       - "The is_a expansion `?c rdfs:subClassOf* UBERON_0000955` returns only 5 rows, ALL taxon variants of 'brain' (insect embryonic brain, …) — ZERO body parts. is_a is the WRONG tool for anatomy; an isIRI(?parent) filter would discard the very bnodes that ARE the partonomy."
-      - "part_of is NOT transitively materialized — a multi-level walk recurses over nested restrictions and is expensive; bound the depth."
+      - say: "part_of is NOT transitively materialized, and a property path mixing it with subClassOf exceeds transitive temp memory (HTTP 500). For parts at every depth, expand_ontology_term(term='UBERON:0000955', relation='is_a_part_of') returns the complete set (2,018 terms below brain, 2026-12-28); without that tool, repeat this query one level at a time."
+        check:
+          kind: error
+          date: "2026-12-28"
+          query: |
+            PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+            PREFIX owl: <http://www.w3.org/2002/07/owl#>
+            PREFIX obo: <http://purl.obolibrary.org/obo/>
+            SELECT (COUNT(DISTINCT ?d) AS ?n) WHERE { GRAPH <http://rdfportal.org/ontology/uberon> {
+              ?d (rdfs:subClassOf|(rdfs:subClassOf/owl:someValuesFrom))+ obo:UBERON_0000955 ; a owl:Class } }
 
   - id: synonym_exact
     intent: find a term by its exact synonym (a controlled field — beats any text search), using the graph-safe literal form
@@ -238,7 +259,7 @@ examples:
         }
       }
     verified: {row_count: 1, has_values: ["CL_0000738", "leukocyte"], term: "CL_0000738", label: "leukocyte", date: "2026-09-14"}
-    teaches: "Synonyms are a controlled field, so an exact match beats bif:contains and beats OLS4 search (which ranks by relevance and can bury an exact hit under its own narrower subtypes). FILTER(STR(?syn) = 'x') is the literal form correct in EVERY graph — use it whenever you are unsure of a graph's typed/plain/@en convention (gotcha literal_form_per_graph)."
+    teaches: "Synonyms are a controlled field, so an exact match beats bif:contains and relevance-ranked search (which can bury an exact hit under its own narrower subtypes). search_ontology_term does this lookup over labels and all synonym types in one call. FILTER(STR(?syn) = 'x') is the literal form correct in EVERY graph — use it whenever you are unsure of a graph's typed/plain/@en convention (gotcha literal_form_per_graph)."
     traps_avoided:
       - "A bare `oboInOwl:hasExactSynonym 'white blood cell'` (plain, no ^^xsd:string) returns 0 rows in graphs that store the typed form. STR() sidesteps the whole per-graph typing question."
 

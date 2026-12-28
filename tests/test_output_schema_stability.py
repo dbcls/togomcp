@@ -26,6 +26,7 @@ from fastmcp import Client
 
 MUST_KEEP_OUTPUT_SCHEMA = {
     "TogoMCP_Usage_Guide",
+    "expand_ontology_term",
     "get_MIE_file",
     "get_compound_attributes_from_pubchem",
     "get_graph_list",
@@ -39,6 +40,7 @@ MUST_KEEP_OUTPUT_SCHEMA = {
     "search_chembl_molecule",
     "search_chembl_target",
     "search_mesh_descriptor",
+    "search_ontology_term",
     "search_pdb_entity",
     "search_reactome_entity",
     "search_rhea_entity",

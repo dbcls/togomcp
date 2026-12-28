@@ -187,7 +187,7 @@ TogoMCP 単体でも動きますが、以下と併用すると扱える範囲が
 | **OLS4** (EMBL-EBI) | `https://www.ebi.ac.uk/ols4/mcp` | オントロジー用語の探索・階層関係 |
 | **PubDictionaries** | `https://pubdictionaries.org/mcp` | 自然言語のラベル → オントロジー ID |
 
-典型的な連携は「OLS4 で正規の用語 ID を確定 → TogoMCP でその ID を使って照会」。第 6 章で、なぜこの順序が効くのかが分かります。
+主なオントロジーの用語 ID は、TogoMCP だけでも調べられます（`search_ontology_term`、第 3 章）。それ以外のオントロジーでは「OLS4 で正規の用語 ID を確定 → TogoMCP でその ID を使って照会」という連携が役立ちます。第 6 章で、なぜこの順序が効くのかが分かります。
 
 ---
 
