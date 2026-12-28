@@ -13,6 +13,26 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+### Fixed
+- **`togoid_convertId` and `togoid_getRelation` now say that only the first relation of a pair is used.** Five TogoID
+  pairs carry more than one. `chembl_target,uniprot` returns single-protein targets only; the other 2,156 targets with
+  UniProt proteins (families, complexes, protein-protein interactions and five more types) gave an empty result that
+  read as "no such protein". Behaviour is unchanged; the descriptions, the guide and the `chembl` MIE now name the gap
+  and the SPARQL route that covers every type.
+- **`uniprot` MIE: PDB, ChEMBL and Ensembl do not need TogoID.** The file said they did. UniProt carries the IRIs of
+  all three, and the ChEMBL and PDB ones work unchanged on those endpoints. A new example, `xref_other_endpoints`,
+  shows it, with its limit: a family or complex target is listed only for a protein that has no single-protein target.
+  Six coverage figures were wrong too (PDB is 6.8% of reviewed entries, not 13-15%).
+- **`chembl` MIE: Ensembl can be joined directly** through the UniProt IRI, without TogoID. The header counts are
+  re-measured after a ChEMBL reload.
+- **Four more database names that are not TogoID keys** (`glycosmos`, `brenda`, `ddbj`, `ontology`) are listed in the
+  tool descriptions and the guide, and three of them now get a suggestion in the error (`ddbj` already did).
+
+### Added
+- `chembl` MIE example `target_proteins`: targets of every type mapped to their UniProt proteins.
+- Guide: why the 15-item `VALUES` advice exists (copying errors, not the endpoint, which took 1,000 IRIs and refused
+  2,000), and measured limits of `SERVICE` calls from `ebi` to `sib`.
+
 ## [2.40.0] - 2026-12-28
 
 MINOR: `run_sparql` gains a note on some results. No tool, parameter or return shape changed.

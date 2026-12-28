@@ -13,7 +13,7 @@ database: chembl
 discovery:
   title: ChEMBL RDF
   description: >
-    Manually curated bioactive molecules with drug-like properties: ~1.9M compounds, 1.9M assays,
+    Manually curated bioactive molecules with drug-like properties: ~1.9M compounds, 2.0M assays,
     21M+ bioactivity measurements (IC50/Ki/…), drug targets, mechanisms of action, and disease
     indications — the compound↔target↔activity surface for pharmacology and drug discovery.
   keywords: [compound, bioactive molecule, drug, target, bioactivity, ic50, ki, assay, inhibitor,
@@ -33,18 +33,18 @@ graphs:
       on SIB. chebi IS a direct join target for molecule structure (example xdb_chebi) BUT cco:moleculeXref points
       at an EBI WEB URL, not the obo:CHEBI_ IRI — you must transform it before joining (see xdb_chebi + gotcha graph_pin).
     reactome: "join target: target→UniProt accession→Reactome bp:UnificationXref (example xdb_reactome). No IRI overlap with ChEMBL."
-    ensembl: "co-hosted but NOT directly joinable from ChEMBL IRIs — bridge via TogoID `chembl_target,ensembl_gene` (or `uniprot,ensembl_gene`)."
+    ensembl: "join target: the UniProt IRI on the target component == Ensembl rdfs:seeAlso (GRAPH <http://rdfportal.org/dataset/ensembl>; ensembl MIE example xdb_chembl). No TogoID needed."
 
-entity_counts:                     # COUNT(DISTINCT), FROM-pinned; re-run live 2026-07-22
-  drug_substances:        2878135  # ALL of cco:Substance's leaf types — the real "how many molecules" figure (2026-07-30)
-  small_molecules:        1920603  # cco:SmallMolecule — only 67% of the above; the rest are biologics + UnknownSubstance
-  biologics_and_other:    957532   # UnknownSubstance 932,685 · ProteinMolecule 22,870 · Antibody 1,032 · Unclassified-
+entity_counts:                     # COUNT(DISTINCT), FROM-pinned; re-run live 2026-12-28
+  drug_substances:        2921148  # ALL of cco:Substance's leaf types — the real "how many molecules" figure
+  small_molecules:        1920259  # cco:SmallMolecule — only 66% of the above; the rest are biologics + UnknownSubstance
+  biologics_and_other:    1000889  # UnknownSubstance 976,113 · ProteinMolecule 22,799 · Antibody 1,032 · Unclassified-
                                    # Molecule 390 · Oligonucleotide 260 · Enzyme 129 · CellTherapy 85 · Oligosaccharide 81
-                                   # (2026-07-30) — NEVER equate "molecule" with cco:SmallMolecule (example molecule_name_resolve)
-  assays:                 1890749  # cco:Assay (~100% carry dcterms:description)
-  single_protein_targets: 10962    # cco:SingleProtein — the UniProt-mappable / classifiable target subset (17,803 across ALL cco:targetType)
-  mechanisms:             7568     # cco:Mechanism (curated MoA link — bounded; use it, not the 21M-row activity fan-out)
-  indications:            59954    # cco:DrugIndication (100% MeSH, ~99.7% EFO)
+                                   # — NEVER equate "molecule" with cco:SmallMolecule (example molecule_name_resolve)
+  assays:                 1970438  # cco:Assay (~100% carry dcterms:description)
+  single_protein_targets: 11055    # cco:SingleProtein — 18,552 targets across ALL cco:targetType; 8 other types also have UniProt components (example target_proteins)
+  mechanisms:             7561     # cco:Mechanism (curated MoA link — bounded; use it, not the 21M-row activity fan-out)
+  indications:            60055    # cco:DrugIndication (100% MeSH, 99.7% EFO)
 
 global_gotchas:                    # the few that bite ANY query on this DB — verified 2026-07-22
   - id: graph_pin
@@ -234,7 +234,7 @@ examples:
     verified: {row_count: 5, has_values: ["CHEMBL1201580", "ADALIMUMAB"], date: "2026-07-30", rows: "CHEMBL1201580 ADALIMUMAB (Antibody); CHEMBL1487 ATORVASTATIN + CHEMBL393220 ATORVASTATIN CALCIUM (SmallMolecule); CHEMBL3137343 PEMBROLIZUMAB (Antibody); CHEMBL1201576 RITUXIMAB (Antibody)", runtime: "0.15s"}
     teaches: "Brand → molecule is an EXACT match on skos:altLabel (trade names are stored there), prefiltered by bif:contains. Binding ?substance_type to the VALUES list instead of pinning one class both keeps biologics in and returns the type as a free column — useful because the answer's shape differs per type (an Antibody has no InChI/SMILES)."
     traps_avoided:
-      - "`?m a cco:SmallMolecule` DROPS EVERY BIOLOGIC — silently, with no error. ChEMBL's substance tree roots at cco:Substance (SmallMolecule | Biological | UndefinedSubstance), and antibodies/proteins/vaccines/oligos/cell therapies sit under Biological. Verified 2026-07-30: this query returns 5 rows; pinning cco:SmallMolecule returns 2 (only the atorvastatins) — Rituxan, Humira and Keytruda vanish. SmallMolecule is just 1,920,603 of 2,878,135 substances (67%)."
+      - "`?m a cco:SmallMolecule` DROPS EVERY BIOLOGIC — silently, with no error. ChEMBL's substance tree roots at cco:Substance (SmallMolecule | Biological | UndefinedSubstance), and antibodies/proteins/vaccines/oligos/cell therapies sit under Biological. Verified 2026-07-30: this query returns 5 rows; pinning cco:SmallMolecule returns 2 (only the atorvastatins) — Rituxan, Humira and Keytruda vanish. SmallMolecule is just 66% of substances (entity_counts)."
       - "`?t rdfs:subClassOf* cco:Substance` looks like the elegant fix but is a bad trade: ~17s vs ~0.15s for the VALUES list, and cco:UnclassifiedMolecule (390 instances) has NO subClassOf edge at all, so the path silently misses it. There is also NO RDFS inference on this endpoint — `?m a cco:Substance` matches nothing (verified 2026-07-30)."
       - "cco:TargetComponent ALSO carries skos:altLabel — leaving the type unconstrained entirely leaks ~12.8k protein targets into molecule results. Keep the VALUES list; for targets use name_resolve."
 
@@ -321,7 +321,7 @@ examples:
         ?mechanism a cco:Mechanism ; cco:hasTarget ?target ; cco:hasMolecule ?molecule .
       }
     verified: {n: 51, date: "2026-07-22"}
-    teaches: "Count drugs-per-target via the curated cco:Mechanism link (7,568 rows total, bounded) — combine a classification IRI with cco:Mechanism and COUNT(DISTINCT)."
+    teaches: "Count drugs-per-target via the curated cco:Mechanism link (~7,560 rows total, bounded) — combine a classification IRI with cco:Mechanism and COUNT(DISTINCT)."
     traps_avoided:
       - say: "Prefer the curated cco:Mechanism link over ?activity cco:hasAssay/cco:hasMolecule, because the two answer DIFFERENT questions — Mechanism is the curated drug-target relationship, the activity fan-out is every molecule ever assayed against the target. It is not a performance choice: the activity route through a bound target IRI returns 18,740 distinct molecules in 1.0s (2026-08-26), where this line claimed it TIMES OUT at 60s. Anchor the target either way; an activity scan with the target unbound is the shape that hurts."
         check:
@@ -349,7 +349,7 @@ examples:
                      <http://purl.uniprot.org/uniprot/P18505>     # GABA-A receptor subunit beta-1
                      <http://purl.uniprot.org/uniprot/P47869> }   # GABA-A receptor subunit alpha-2
         # NO `?target a cco:SingleProtein` pin — it would silently drop most of this answer (traps_avoided).
-        # cco:targetType is the safe discriminator: all 17,803 Target entities carry it and 0 TargetComponents
+        # cco:targetType is the safe discriminator: all 18,552 Target entities carry it and 0 TargetComponents
         # do, so binding it admits EVERY target kind while still keeping components out of ?target.
         ?target cco:hasTargetComponent/skos:exactMatch ?up ;
                 rdfs:label ?targetLabel ;
@@ -366,6 +366,29 @@ examples:
       - "`?target a cco:SingleProtein` DROPS the family/complex mechanisms SILENTLY — no error, just a short answer. Verified 2026-08-20: this query returns 143 rows / 76 molecules; with the pin, 5 rows / 5 molecules. P10253 loses VOGLIBOSE and CELGOSIVIR (their MoA target is the PROTEIN FAMILY 'Alpha glucosidase', not the SINGLE PROTEIN 'Lysosomal alpha-glucosidase'), and P18505 collapses to ZERO — all 69 of its drugs (zolpidem, diazepam, propofol, the benzodiazepines …) hang off PROTEIN COMPLEX / PROTEIN COMPLEX GROUP targets. Database-wide the pin discards 2,042 of 6,990 mechanisms: SINGLE PROTEIN carries only 4,948 (70.8%), then PROTEIN FAMILY 755, PROTEIN COMPLEX 371, PROTEIN COMPLEX GROUP 297, NUCLEIC-ACID 231, and 13 rarer kinds. 1,974 of the 12,253 UniProt-linked accessions (16.1%) map to more than one target type."
       - "There is NO cco:Target umbrella class to pin instead — `?t a cco:Target` returns 0 rows; only the leaf classes (cco:SingleProtein / cco:ProteinFamily / cco:ProteinComplex / …) are asserted, one per target. An rdf:type pin can therefore only ever name ONE kind."
       - "Do not fix this by deleting the type constraint outright: cco:hasProteinClassification and cco:organismName are ALSO carried by cco:TargetComponent entities, which would then contaminate ?target (see example class_enum for the measured contamination). cco:targetType is what separates Targets from components."
+
+  - id: target_proteins
+    intent: map targets of EVERY type to their UniProt proteins (families, complexes and PPIs included)
+    question: "For each ChEMBL target type, how many targets have UniProt proteins, and how many target-protein pairs?"
+    complexity: aggregation
+    sparql: |
+      PREFIX cco: <http://rdf.ebi.ac.uk/terms/chembl#>
+      PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+      SELECT ?targetType (COUNT(DISTINCT ?target) AS ?targets) (COUNT(*) AS ?pairs)
+      FROM <http://rdf.ebi.ac.uk/dataset/chembl>
+      WHERE {
+        # for the members of one target, bind ?target to its IRI and SELECT ?uniprot
+        { SELECT DISTINCT ?target ?targetType ?uniprot WHERE {
+            ?target cco:targetType ?targetType ;
+                    cco:hasTargetComponent/skos:exactMatch ?uniprot .
+            FILTER(STRSTARTS(STR(?uniprot), "http://purl.uniprot.org/uniprot/")) } }
+      }
+      GROUP BY ?targetType
+      ORDER BY DESC(?pairs)
+    verified: {row_count: 9, has_values: ["SINGLE PROTEIN", "PROTEIN FAMILY", "PROTEIN COMPLEX", 11055, 1605, 1568], date: "2026-12-28", note: "targets/pairs — single 11,053/11,055 · PPI 804/1,738 · complex 647/1,605 · family 428/1,568 · complex group 67/482 · protein-nucleic-acid complex 7/408 · selectivity group 123/285 · chimeric 35/69 · nucleic acid 45/47"}
+    teaches: "The component path gives UniProt IRIs for all nine protein-bearing target types in one query; the IRIs work unchanged on the sib endpoint."
+    traps_avoided:
+      - "TogoID is NOT an equivalent route: `chembl_target,uniprot` returns single-protein targets only. The other 2,156 targets (6,202 pairs) give an empty result with no error (measured 2026-12-28)."
 
   - id: moa_integration
     intent: multi-entity integration — disease indication → molecule → mechanism → target in one query
@@ -511,8 +534,8 @@ examples:
 # ── schema_delta: non-obvious predicates/structure NO example above already demonstrates. ──
 schema_delta:
   - "Molecule ATC codes: cco:atcClassification (string, e.g. 'R06AA09'); cco:substanceType ('Small molecule'/…); cco:highestDevelopmentPhase (integer 0–4, 4=approved) is also directly on the molecule, not only on indications."
-  - "TargetComponent bridges Target→UniProt: ?target cco:hasTargetComponent ?c . ?c skos:exactMatch <purl.uniprot.org/uniprot/ACC> (~11k xrefs). skos:exactMatch is ONLY on the component, never on the SmallMolecule or the Target entity."
-  - "Assay facets are typed controlled vocab: cco:assayType ('Binding'/'Functional'/'ADME') and cco:organismName. CellLine/Tissue are small classes whose NAME is on rdfs:label (CellLine ~2,215; Tissue 294, modelled as cco:targetType 'TISSUE')."
+  - "TargetComponent bridges Target→UniProt: ?target cco:hasTargetComponent ?c . ?c skos:exactMatch <purl.uniprot.org/uniprot/ACC> (12,959 xrefs). skos:exactMatch is ONLY on the component, never on the SmallMolecule or the Target entity."
+  - "Assay facets are typed controlled vocab: cco:assayType ('Binding'/'Functional'/'ADME') and cco:organismName. CellLine/Tissue are small classes whose NAME is on rdfs:label (CellLine 2,238; Tissue 293, modelled as cco:targetType 'TISSUE')."
   - "Document→literature: cco:Document links to PubMed (bibo:pmid, ~99k xrefs) for evidence provenance."
   - "cco:moleculeXref also targets PubChem (2.2M), ZINC (1.2M), DrugBank (8.4k), FDA-SRS (32k), HMDB (12k), SureChEMBL (540k) as database-specific URLs — most need a per-source transform to reach an RDF IRI (only ChEBI is co-hosted; see xdb_chebi)."
 
@@ -526,14 +549,14 @@ id_join_map:
     chebi:    "molecule cco:moleculeXref (EBI web URL) → BIND+REPLACE → obo:CHEBI_N; properties in chemrof: (see xdb_chebi)"
     reactome: "target cco:hasTargetComponent/skos:exactMatch → UniProt accession → STRDT xsd:string → Reactome bp:UnificationXref bp:id (see xdb_reactome)"
   xrefs:                          # outbound references carried on ChEMBL entities
-    uniprot:  "TargetComponent skos:exactMatch → purl.uniprot.org/uniprot/ACC (~11k, on the component only)"
+    uniprot:  "TargetComponent skos:exactMatch → purl.uniprot.org/uniprot/ACC (12,959, on the component only)"
     mesh:     "DrugIndication cco:hasMesh → identifiers.org/mesh/DNNNNNN (100% of indications)"
     efo:      "DrugIndication cco:hasEFO → EFO ontology IRI (~99.7%)"
     pubchem:  "molecule cco:moleculeXref → pubchem.ncbi.nlm.nih.gov/compound/CID (URL string; 2.2M)"
     pubmed:   "Document bibo:pmid (~99k)"
   bridged_via_togoid:             # NOT co-hosted / not IRI-joinable — route via togoid_convertId
     - "TogoID dataset keys are NOT the run_sparql database names: a molecule is `chembl_compound` and a target is `chembl_target`; `chembl` is not a TogoID key. Likewise PubChem CID is `pubchem_compound`, not `pubchem`."
-    - "From `chembl_compound` (CHEMBL25): `pubchem_compound`, `chebi`, `drugbank`, `inchi_key`, `pdb_ccd` (ligand code, AIN), `chembl_target`. `mesh` from a compound is its INDICATIONS (has related phenotype), not its own descriptor. From `chembl_target`: `uniprot`, `ensembl_gene`, `pdb` (structures of the target), `reactome_pathway`."
+    - "From `chembl_compound` (CHEMBL25): `pubchem_compound`, `chebi`, `drugbank`, `inchi_key`, `pdb_ccd` (ligand code, AIN), `chembl_target`. `mesh` from a compound is its INDICATIONS (has related phenotype), not its own descriptor. From `chembl_target`: `uniprot` (single-protein targets only; example target_proteins covers all types), `ensembl_gene`, `pdb` (structures of the target), `reactome_pathway`."
 
 # ── byte-count footer (spec §5 item 7) ──
 # v2: `wc -c togo_mcp/data/mie/chembl.yaml` = 56619 bytes

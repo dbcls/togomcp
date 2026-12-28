@@ -424,6 +424,10 @@ _RDF_TO_TOGOID_KEYS = {
     "ensembl": ("ensembl_gene", "ensembl_protein", "ensembl_transcript"),
     "oma": ("oma_protein", "oma_group"),
     "mbgd": ("mbgd_gene", "mbgd_organism"),
+    "glycosmos": ("glytoucan",),
+    "brenda": ("ec",),
+    "ddbj": ("insdc", "insdc_cds"),
+    "ontology": ("uberon", "cl", "hp_phenotype", "efo_disease"),
 }
 
 
@@ -440,6 +444,14 @@ def test_togoid_key_tools_name_the_database_key_mismatch(assembled_tools, tool_n
         f"{tool_name} description must spell out the database=/TogoID key "
         f"mismatch; missing: {missing}"
     )
+
+
+def test_togoid_convert_says_only_the_first_relation_is_used(assembled_tools):
+    # `chembl_target,uniprot` returns nothing for families and complexes, silently.
+    tool = next(t for t in assembled_tools if t.name == "togoid_convertId")
+    desc = " ".join((tool.description or "").split())
+    assert "ONLY THE FIRST IS USED" in desc
+    assert "single-protein targets only" in desc
 
 
 def test_togoid_alias_hints_cover_every_mismatched_database_name():

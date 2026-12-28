@@ -53,7 +53,8 @@ cross-DB → `ncbi_esummary` for detail → one concise paragraph. Each fact onc
   `examples` entry to adapt; ground with a search tool first.
 - **While writing:** copy PREFIXes from the example you are adapting; **pin every
   graph** (see CO-TENANCY);
-  `LIMIT 10` first; `VALUES` for batch lookups (≤15 items); one broad `GROUP BY` over
+  `LIMIT 10` first; `VALUES` for batch lookups (≤15 items when you write
+  them out: copying errors are the limit, not the endpoint); one broad `GROUP BY` over
   many narrow queries.
 - **On failure:** max 2 consecutive. At #3: pivot to search, `ncbi_esearch`, TogoID, or
   partial synthesis.
