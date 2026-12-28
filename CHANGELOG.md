@@ -13,6 +13,26 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+## [2.40.0] - 2026-12-28
+
+MINOR: `run_sparql` gains a note on some results. No tool, parameter or return shape changed.
+
+### Added
+- **`run_sparql` says when a query named no graph.** Such a query reads every graph on the endpoint, so its rows can be
+  inflated or belong to another database, with no error: counting GO terms by label gives 2.84 times the right number.
+  If rows come back, the result now starts with a few `#` lines that say so and point to the graph or the MIE file.
+  The query is not changed or refused, and the CSV below the note is the same. There is no note for `ASK`, `SERVICE`,
+  an empty result (which has its own note), an unregistered endpoint, or where no pin applies (`lipidmaps`,
+  `supercon`, and IDSM's structure and text search).
+
+### Fixed
+- **Nine MIE examples now name the graphs they read** (`pubmed` 5, `uniprot` 2, `pubchem` 2). They returned correct
+  results without a pin, but an agent that copies an unpinned example and changes it can silently pick up rows from
+  other databases on the endpoint. Results are unchanged. Three of them need two graphs, and say so: with the main
+  graph alone, the UniProt variant query loses every disease name and the PubChem descriptor queries return nothing.
+- **`pubchem` MIE: `separate_graphs` said that omitting the graph pin returns nothing.** It does not; pinning only
+  some of the graphs a query needs does. The entry now says that and has a check.
+
 ## [2.39.0] - 2026-12-28
 
 <!-- whatsnew: 2026-12-28 | Two ontology tools: <code>search_ontology_term</code> finds term IDs by name, in English or Japanese, and <code>expand_ontology_term</code> lists every term below one, for 21 ontologies (GO, MONDO, HP, ChEBI, UBERON, NANDO and more). If your client does not show them, refresh or reconnect the connector. -->
@@ -4484,7 +4504,8 @@ their own file. No tool-surface change; the served MIE/guide content is correcte
 _MIE database onboarding and revisions land continuously and are summarised per
 release above; see git history for the full detail._
 
-[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.39.0...HEAD
+[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.40.0...HEAD
+[2.40.0]: https://github.com/dbcls/togomcp/compare/v2.39.0...v2.40.0
 [2.39.0]: https://github.com/dbcls/togomcp/compare/v2.38.1...v2.39.0
 [2.38.1]: https://github.com/dbcls/togomcp/compare/v2.38.0...v2.38.1
 [2.38.0]: https://github.com/dbcls/togomcp/compare/v2.37.1...v2.38.0

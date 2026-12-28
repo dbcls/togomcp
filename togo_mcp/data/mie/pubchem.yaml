@@ -61,11 +61,22 @@ entity_counts:            # live 2026-07-22; graph-pinned COUNTs unless noted
 global_gotchas:           # the few that bite ANY query on this DB — verified 2026-07-22
   - id: separate_graphs
     say: >
-      Each entity class lives in its OWN named graph; omitting the FROM/GRAPH pin returns EMPTY with no error.
+      Each entity class lives in its OWN named graph; pinning only SOME of the graphs a query needs returns EMPTY with no error.
       The sharpest form: a descriptor's rdf:type and SIO_000300 VALUE live in <descriptor/compound>, NOT
       <compound>. A query filtering compounds by molecular weight/formula that pins only <compound> returns 0
       rows silently (verified: FDA-drug + MW-range = 0 with compound only, 1,375 with compound + descriptor/compound).
       Pin <compound> AND <descriptor/compound> together for ANY descriptor filter.
+    check:
+      kind: zero_rows
+      date: "2026-12-28"
+      # adding FROM <…/descriptor/compound> returns 46
+      query: |
+        SELECT (COUNT(*) AS ?n)
+        FROM <http://rdf.ncbi.nlm.nih.gov/pubchem/compound>
+        WHERE {
+          <http://rdf.ncbi.nlm.nih.gov/pubchem/compound/CID2244> <http://semanticscience.org/resource/SIO_000008> ?d .
+          ?d a ?t ; <http://semanticscience.org/resource/SIO_000300> ?v .
+        }
   - id: activity_path
     say: >
       The compound→TARGET link is obo:RO_0000057 on a MeasureGroup, NEVER on BioAssay. The full activity route
@@ -131,12 +142,14 @@ examples:
       PREFIX compound: <http://rdf.ncbi.nlm.nih.gov/pubchem/compound/>
       PREFIX sio: <http://semanticscience.org/resource/>
       SELECT ?descriptorType ?value
+      FROM <http://rdf.ncbi.nlm.nih.gov/pubchem/compound>
+      FROM <http://rdf.ncbi.nlm.nih.gov/pubchem/descriptor/compound>   # type + value of each descriptor; without it: 0 rows
       WHERE {
         compound:CID2244 sio:SIO_000008 ?descriptor .
         ?descriptor a ?descriptorType ; sio:SIO_000300 ?value .
       }
-    verified: {row_count: 46, has_values: ["C9H8O4", "CC(=O)OC1=CC=CC=C1C(=O)O"], sample: "CHEMINF_000335='C9H8O4', CHEMINF_000334=180.16, CHEMINF_000376='CC(=O)OC1=CC=CC=C1C(=O)O'", note: "23 descriptors, each now typed twice — CHEMINF_* AND a PubChem vocabulary# class (e.g. MolecularFormula); 23 rows on 2026-07-22", date: "2026-09-14"}
-    teaches: "Compound -sio:SIO_000008-> typed descriptor node -sio:SIO_000300-> scalar value. rdf:type of the node is the CHEMINF type IRI (formula/MW/SMILES/…). No FROM needed here because compound + descriptor/compound are both in the default union for a CID-pinned lookup."
+    verified: {row_count: 46, has_values: ["C9H8O4", "CC(=O)OC1=CC=CC=C1C(=O)O"], sample: "CHEMINF_000335='C9H8O4', CHEMINF_000334=180.16, CHEMINF_000376='CC(=O)OC1=CC=CC=C1C(=O)O'", note: "23 descriptors, each now typed twice — CHEMINF_* AND a PubChem vocabulary# class (e.g. MolecularFormula); 23 rows on 2026-07-22", date: "2026-12-28"}
+    teaches: "Compound -sio:SIO_000008-> typed descriptor node -sio:SIO_000300-> scalar value. rdf:type of the node is the CHEMINF type IRI (formula/MW/SMILES/…). Pin BOTH graphs (gotcha separate_graphs)."
     traps_avoided:
       - "There is NO single skos:prefLabel-style property carrying 'the formula' — each property is a distinct typed descriptor node reached through sio:SIO_000008, keyed by its CHEMINF rdf:type."
 
@@ -148,12 +161,14 @@ examples:
       PREFIX compound: <http://rdf.ncbi.nlm.nih.gov/pubchem/compound/>
       PREFIX sio: <http://semanticscience.org/resource/>
       SELECT ?descriptorType ?value
+      FROM <http://rdf.ncbi.nlm.nih.gov/pubchem/compound>
+      FROM <http://rdf.ncbi.nlm.nih.gov/pubchem/descriptor/compound>   # type + value of each descriptor; without it: 0 rows
       WHERE {
         compound:CID2244 sio:SIO_000008 ?descriptor .
         ?descriptor a ?descriptorType ; sio:SIO_000300 ?value .
         VALUES ?descriptorType { sio:CHEMINF_000335 sio:CHEMINF_000334 }   # 335=Molecular Formula, 334=Molecular Weight
       }
-    verified: {row_count: 2, has_values: ["C9H8O4"], formula: "C9H8O4", molecular_weight: 180.16, date: "2026-09-14"}
+    verified: {row_count: 2, has_values: ["C9H8O4"], formula: "C9H8O4", molecular_weight: 180.16, date: "2026-12-28"}
     teaches: "Select a property by pinning its CHEMINF type IRI in VALUES on the descriptor node — the structured alternative to any text/regex over descriptor values."
 
   - id: count_fda

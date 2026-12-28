@@ -1,6 +1,7 @@
 import csv as _csv
 import io as _io
 import re as _re
+from functools import lru_cache as _lru_cache
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -8,6 +9,7 @@ from pydantic import Field
 import yaml
 
 from .server import *
+from .server import _sparql_extra_var  # `import *` skips underscore names
 
 
 # Virtuoso / OpenLink internal graphs that ship on every endpoint and are
@@ -312,10 +314,15 @@ async def run_sparql(
     # may want, and preserving the body keeps ONE output shape for both empty kinds.
     # The dataset-clause warning goes first and fires whatever the result: in that
     # shape a non-empty answer (ASK true, COUNT(*) = 1) is exactly the wrong one.
-    notes = (
-        _undeclared_graph_note(sparql_query) or "",
-        _empty_result_note(csv_text, sparql_query) or "",
-    )
+    empty = _empty_result_note(csv_text, sparql_query)
+    # Rows came back and nothing was pinned: they may be inflated. An empty result has
+    # its own diagnosis, so the two never stack.
+    unpinned = None
+    if empty is None and csv_text.strip():
+        unpinned = _unpinned_note(sparql_query, database, endpoint_name, endpoint_url)
+    if unpinned and (extra := _sparql_extra_var.get()) is not None:
+        extra["unpinned_note"] = True
+    notes = (_undeclared_graph_note(sparql_query) or "", unpinned or "", empty or "")
     return f"{''.join(notes)}{csv_text}"
 
 
@@ -562,6 +569,105 @@ def _undeclared_graph_note(sparql_query: str) -> str | None:
         "`FROM NAMED <graph>` for each, or drop the FROM clause and pin every pattern with",
         "GRAPH. Usage Guide trap #12.",
     ]
+    return "\n".join(f"# {line}" for line in lines) + "\n"
+
+
+# --------------------------------------------------------------------------- #
+# No graph pin at all, and rows came back
+#
+# RDF Portal's endpoints answer an unpinned pattern from the union of every graph they
+# host. Measured 2026-12-28, class + label rows unpinned vs pinned: GO x2.84, MONDO
+# x2.40, ChEBI x1.07 (too small to notice), ChEMBL molecules x1. So the note says "may",
+# and the query is neither rewritten nor refused: adding only the primary graph breaks
+# databases that span several (UniProt variants keep their rows and lose every disease
+# name; PubChem descriptors go from 46 rows to 0).
+#
+# tests/test_unpinned_note.py runs this over every MIE example: an example an agent is
+# told to copy must never trigger it.
+# Static and whole-query: a query that pins one pattern and not another is not caught.
+# --------------------------------------------------------------------------- #
+
+# Keyword position only: not `?graph rdfs:label`, `ex:from`, or `/service/` in an IRI.
+_KW = r"(?<![\w?$:/#.-])"
+_IRI_OR_PNAME = r"(?:<|[A-Za-z][\w.-]*:|:)"
+_ANY_SCOPE_RE = _re.compile(
+    rf"{_KW}GRAPH\s*(?:[?$]|{_IRI_OR_PNAME})"
+    rf"|{_KW}FROM\s*(?:NAMED\s*)?{_IRI_OR_PNAME}"
+    rf"|{_KW}define\s+input:(?:default|named)-graph-uri\b",  # Virtuoso's own pin
+    _re.I,
+)
+_ANY_SERVICE_RE = _re.compile(rf"{_KW}SERVICE\s*(?:SILENT\s*)?(?:[?$]|{_IRI_OR_PNAME})", _re.I)
+# Endpoints where no pin is right: lipidmaps has no named graphs (pinning gives 0 rows),
+# and supercon shares its endpoint with no other dataset.
+_NO_PIN_NEEDED = ("lipidmaps", "supercon")
+# IDSM's search functions run over its indexes, not over a graph. Its plain attribute
+# walks do inflate (x30, idsm MIE gotcha union_default_graph), so only these are exempt.
+_IDSM_SEARCH_RE = _re.compile(r"\b(?:sachem|fulltext)\b", _re.I)
+
+
+def _is_unpinned(sparql_query: str, database: str = "") -> bool:
+    """True if a query that ought to name its graphs names none."""
+    if database in _NO_PIN_NEEDED:
+        return False
+    q = _strip_comments_and_strings(sparql_query or "")
+    if _ANY_SERVICE_RE.search(q) or _ANY_SCOPE_RE.search(q):
+        return False
+    if database == "idsm" and _IDSM_SEARCH_RE.search(q):
+        return False
+    # ASK returns no rows to inflate, and the empty-result note prescribes an unpinned
+    # ASK as its probe.
+    return bool(_re.search(r"\b(?:select|construct|describe)\b", q, _re.I))
+
+
+@_lru_cache(maxsize=None)
+def _mie_graphs(database: str) -> tuple[str, bool]:
+    """(primary graph IRI, spans several graphs?) from the MIE; ("", False) if unknown."""
+    try:
+        text = Path(MIE_DIR).joinpath(f"{database}.yaml").read_text(encoding="utf-8")
+        # Parse the `graphs:` block alone; a whole MIE takes far longer.
+        m = _re.search(r"^graphs:.*\n(?:(?:[ \t#].*)?\n)*", text, _re.M)
+        graphs = yaml.safe_load(m.group(0))["graphs"] if m else {}
+        primary = str(graphs.get("primary") or "")
+        return (primary if _re.match(r"https?://\S+$", primary) else ""), bool(graphs.get("supporting"))
+    except Exception:
+        return "", False
+
+
+def _unpinned_note(
+    sparql_query: str, database: str, endpoint_name: str = "", endpoint_url: str = ""
+) -> str | None:
+    """`#`-prefixed warning when a query that returned rows pinned no graph."""
+    try:
+        url = resolve_endpoint_url(database, endpoint_name, endpoint_url)
+    except ValueError:
+        return None
+    # `database` is only a label once endpoint_name/endpoint_url is given, so judge by
+    # what lives on the endpoint queried. An unregistered one has an unknown layout.
+    hosted = [db for db, info in SPARQL_ENDPOINT.items() if info["url"] == url]
+    if not hosted:
+        return None
+    if not _is_unpinned(sparql_query, database if database in hosted else hosted[0]):
+        return None
+
+    cross_db = bool(endpoint_name or endpoint_url)
+    primary, several = ("", False) if cross_db else _mie_graphs(database)
+    whose = "the ones you meant" if cross_db else f"{database}'s"
+    lines = [
+        f"NOTE: NO GRAPH PIN. This query read every graph on the endpoint, not only {whose}.",
+        "Counts and rows may be inflated or include another database's data, with no error.",
+    ]
+    if cross_db:
+        lines.append("Wrap each pattern in GRAPH <its database's graph> (see `graphs` in each MIE file).")
+    elif several:
+        lines += [
+            f"{database} spans several graphs; pinning only one can empty labels or rows.",
+            f'Take the FROM/GRAPH set from `graphs` and the closest example in get_MIE_file("{database}").',
+        ]
+    elif primary:
+        lines.append(f"{database}'s graph: FROM <{primary}> (plus one FROM per other graph you join).")
+    else:
+        lines.append(f'Take the graph from get_MIE_file("{database}").')
+    lines.append("DISTINCT is not a reliable substitute. Re-run pinned before reporting a number.")
     return "\n".join(f"# {line}" for line in lines) + "\n"
 
 

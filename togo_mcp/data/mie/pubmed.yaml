@@ -120,6 +120,7 @@ examples:
       PREFIX dct: <http://purl.org/dc/terms/>
       PREFIX prism: <http://prismstandard.org/namespeces/1.2/basic/>   # NOTE typo "namespeces" (gotcha prism_typo)
       SELECT ?title ?journal ?issued ?abstract
+      FROM <http://rdfportal.org/dataset/pubmed>
       WHERE {
         ?article bibo:pmid "88474" ;                 # bibo:pmid is a STRING, not an integer
                  dct:title ?title ;
@@ -127,7 +128,7 @@ examples:
         OPTIONAL { ?article dct:issued ?issued }     # missing on ~6% of articles
         OPTIONAL { ?article bibo:abstract ?abstract }
       }
-    verified: {row_count: 1, has_values: ["Journal of immunology (Baltimore, Md. : 1950)", "1979-08"], date: "2026-11-27"}
+    verified: {row_count: 1, has_values: ["Journal of immunology (Baltimore, Md. : 1950)", "1979-08"], date: "2026-12-28"}
     teaches: "Anchor on bibo:pmid (a string literal); the article IRI is http://rdf.ncbi.nlm.nih.gov/pubmed/{pmid}. journal is prism:publicationName; abstract (71.4% of articles) and dct:issued are OPTIONAL."
     traps_avoided:
       - say: "dct:issued is not universal: 38,726,630 dct:issued triples for 41,249,539 articles, so ≥6% have no date (e.g. PMID 28080323). A required dct:issued drops those articles silently — keep it OPTIONAL unless you are filtering by date."
@@ -151,6 +152,7 @@ examples:
       PREFIX mesh: <http://id.nlm.nih.gov/mesh/>
       # Publication-type descriptors: D016454 = Review, D016428 = Journal Article, D016449 = Comparative Study, …
       SELECT ?pmid ?title ?issued
+      FROM <http://rdfportal.org/dataset/pubmed>
       WHERE {
         ?article bibo:pmid ?pmid ;
                  dct:title ?title ;
@@ -159,7 +161,7 @@ examples:
         FILTER(STRSTARTS(STR(?issued), "1985"))
       }
       LIMIT 10
-    verified: {min_rows: 10, count_1985: 10774, date: "2026-07-22", first_row: "3908742 — [Differentiation and activation of mouse macrophages]."}
+    verified: {min_rows: 10, count_1985: 10774, date: "2026-12-28", first_row: "2876535 — Directives, methods and suggestions for anti-ulcer drug therapy."}
     teaches: "Publication TYPE is enumerated with rdfs:seeAlso → a plain MeSH pub-type descriptor IRI (Review D016454, Journal Article D016428). rdfs:seeAlso is reliable for pub types."
     traps_avoided:
       - say: "D016428 (Journal Article) matches almost all of PubMed and D016454 (Review) matches millions, so narrow before you sort: an ORDER BY over the raw match sorts the whole set before the LIMIT applies. A plain FILTER(CONTAINS(…)) + LIMIT is NOT the problem — that returns 10 rows in 0.2s (2026-08-26), where this line claimed it times out. Add a date FILTER + LIMIT (or a topic IRI) first for relevance and for any ORDER BY, not to survive the CONTAINS."
@@ -190,6 +192,7 @@ examples:
       # Topic descriptors carry QUALIFIER suffixes: D000544, D000544Q000378 (…/metabolism), D000544Q000378Q… —
       # STRSTARTS on the bare D-id prefix captures the descriptor + every qualifier variant.
       SELECT ?pmid ?title
+      FROM <http://rdfportal.org/dataset/pubmed>
       WHERE {
         ?article bibo:pmid ?pmid ;
                  dct:title ?title ;
@@ -197,7 +200,7 @@ examples:
         FILTER(STRSTARTS(STR(?term), "http://id.nlm.nih.gov/mesh/D000544"))   # D000544 = Alzheimer Disease
       }
       LIMIT 10
-    verified: {min_rows: 10, date: "2026-07-22", first_row: "90944 — Dopamine in Alzheimer's disease and senile dementia."}
+    verified: {min_rows: 10, date: "2026-12-28", first_row: "350599 — Dendritic sprouting in Alzheimer's presenile dementia."}
     teaches: "THE topic-enumeration route: fabio:hasPrimarySubjectTerm (major topic) / fabio:hasSubjectTerm (supporting) + FILTER(STRSTARTS(STR(?term), '…/mesh/Dxxxxx')). STRSTARTS is required because MeSH annotations append qualifier suffixes; use hasSubjectTerm to widen to supporting topics."
     traps_avoided:
       - "CORRECT-ENUMERATION-PREDICATE caveat: rdfs:seeAlso mesh:D000544 returns 0 ARTICLES — for many disease topics the plain descriptor attaches to BLANK NODES (nodeID://…), not to article IRIs (verified 2026-07-22). rdfs:seeAlso is for PUBLICATION TYPES + a subset of descriptors; the reliable topic route is fabio+STRSTARTS. Different predicates, not interchangeable."
@@ -235,6 +238,7 @@ examples:
       PREFIX foaf: <http://xmlns.com/foaf/0.1/>
       PREFIX org: <http://www.w3.org/ns/org#>
       SELECT ?index ?author_name ?affiliation
+      FROM <http://rdfportal.org/dataset/pubmed>
       WHERE {
         ?article bibo:pmid "88474" ; dct:creator ?creator .
         ?creator olo:slot ?slot .
@@ -243,7 +247,7 @@ examples:
         OPTIONAL { ?author org:memberOf ?affiliation }
       }
       ORDER BY ?index
-    verified: {row_count: 4, has_values: ["Carlo JR", "Ruddy S"], date: "2026-07-22", order: "1 Carlo JR, 2 Ruddy S, 3 Studer EJ, 4 Conrad DH"}
+    verified: {row_count: 4, has_values: ["Carlo JR", "Ruddy S"], date: "2026-12-28", order: "1 Carlo JR, 2 Ruddy S, 3 Studer EJ, 4 Conrad DH"}
     teaches: "Authors are an OLO ordered list, NOT plain triples: article --dct:creator--> list --olo:slot--> slot (--olo:index--> position, --olo:item--> foaf:Person). foaf:name is 'LastName FI'; org:memberOf (affiliation, partial) may be a concatenated string. ORDER BY ?index to get author order."
 
   - id: title_search
@@ -254,6 +258,7 @@ examples:
       PREFIX bibo: <http://purl.org/ontology/bibo/>
       PREFIX dct: <http://purl.org/dc/terms/>
       SELECT ?pmid ?title ?issued
+      FROM <http://rdfportal.org/dataset/pubmed>
       WHERE {
         ?article bibo:pmid ?pmid ;
                  dct:title ?title ;
@@ -263,7 +268,7 @@ examples:
       }
       ORDER BY DESC(?issued)
       LIMIT 10
-    verified: {min_rows: 10, has_values: ["2023-12-31"], date: "2026-07-22", first_row: "37793527 — …TaLhc2 in wheat stress tolerance and photosynthesis (2023-12-31)"}
+    verified: {min_rows: 10, has_values: ["2023-12-31"], date: "2026-12-28", first_row: "38053501 — MWCNTs Alleviated saline-alkali stress by optimizing photosynthesis … (2023-12-31)"}
     teaches: "bif:contains (Virtuoso indexed FTS) is justified ONLY on genuinely unstructured free text — dct:title / bibo:abstract, which have no controlled vocabulary. For any TOPIC use the MeSH route (mesh_topic_enum), not title text. Prefer bif:contains over FILTER(REGEX()) (10-100x faster, indexed)."
     traps_avoided:
       - say: >

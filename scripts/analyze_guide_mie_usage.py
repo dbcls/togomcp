@@ -15,15 +15,17 @@ _ToolCallLogger) and prints three tables:
    run_sparql? A conversation ("episode") is a session split at gaps > --gap
    minutes, because an Anthropic session spans many conversations.
 3. Monthly unpinned-query rate per client. Stateless, so it covers sessionless calls
-   too. Pinned = GRAPH / FROM / FROM NAMED followed by an IRI (the test in
-   rdf_portal._GRAPH_SCOPED_RE). RDF Portal endpoints only, minus nims: external
+   too. The test is rdf_portal._is_unpinned, the one that puts the "NO GRAPH PIN" note
+   on a result. Figures published before 2026-12-28 used a cruder one (GRAPH / FROM
+   followed by `<`, comments included); --old-pin-test reproduces them, so compare
+   across that date with the same test on both sides. RDF Portal endpoints only, minus nims: external
    endpoints may legitimately have no named graphs, and supercon has no co-tenants.
 
 Identify clients by meta.client.name, not client_id. Most of the log is bots; read
 the per-client rows, not the totals.
 
 Usage:
-    python scripts/analyze_guide_mie_usage.py LOG.jsonl [--gap 30] [--since 2026-10-01]
+    uv run python scripts/analyze_guide_mie_usage.py LOG.jsonl [--gap 30] [--since 2026-10-01]
 """
 from __future__ import annotations
 
@@ -33,6 +35,9 @@ import json
 import re
 from datetime import datetime, timedelta
 
+from togo_mcp.rdf_portal import _is_unpinned
+
+OLD_PIN_TEST = False
 PIN_RE = re.compile(r"\b(?:graph|from(?:\s+named)?)\s*<", re.I)
 FOCUS = ("Anthropic/ClaudeAI", "claude-code", "openai-mcp", "openai-mcp (Codex)")
 MONTHS_SHOWN = 6
@@ -70,7 +75,8 @@ def sparql_in_scope(r: dict) -> bool:
 
 def is_unpinned(r: dict) -> bool:
     a = r.get("args") or {}
-    return not PIN_RE.search(a.get("sparql_query") or a.get("query") or "")
+    q = a.get("sparql_query") or a.get("query") or ""
+    return not PIN_RE.search(q) if OLD_PIN_TEST else _is_unpinned(q, a.get("database") or "")
 
 
 def pct(a: int, b: int) -> str:
@@ -145,7 +151,10 @@ def main() -> None:
     ap.add_argument("log", help="tool-call log, JSONL")
     ap.add_argument("--gap", type=int, default=30, help="minutes of silence that end a conversation")
     ap.add_argument("--since", help="only records on or after this date (YYYY-MM-DD)")
+    ap.add_argument("--old-pin-test", action="store_true", help="count unpinned queries as before 2026-12-28")
     args = ap.parse_args()
+    global OLD_PIN_TEST
+    OLD_PIN_TEST = args.old_pin_test
     with open(args.log, encoding="utf-8") as fh:
         recs = [json.loads(line) for line in fh if line.strip()]
     # Tool calls only: skill-route records (`kind`: resource/skills_list/skills_get,
