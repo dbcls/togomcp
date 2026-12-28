@@ -13,6 +13,14 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+### Added
+- **`run_sparql` says when a query named no graph.** Such a query reads every graph on the endpoint, so its rows can be
+  inflated or belong to another database, with no error: counting GO terms by label gives 2.84 times the right number.
+  If rows come back, the result now starts with a few `#` lines that say so and point to the graph or the MIE file.
+  The query is not changed or refused, and the CSV below the note is the same. There is no note for `ASK`, `SERVICE`,
+  an empty result (which has its own note), an unregistered endpoint, or where no pin applies (`lipidmaps`,
+  `supercon`, and IDSM's structure and text search).
+
 ### Fixed
 - **Nine MIE examples now name the graphs they read** (`pubmed` 5, `uniprot` 2, `pubchem` 2). They returned correct
   results without a pin, but an agent that copies an unpinned example and changes it can silently pick up rows from

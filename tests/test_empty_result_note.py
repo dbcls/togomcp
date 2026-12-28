@@ -164,7 +164,11 @@ def test_run_sparql_leaves_a_populated_result_untouched(monkeypatch) -> None:
     monkeypatch.setattr(rdf_portal, "execute_sparql", _fake)
     call = getattr(rdf_portal.run_sparql, "fn", rdf_portal.run_sparql)
     out = asyncio.run(
-        call(sparql_query="SELECT ?s WHERE { ?s ?p ?o }", database="uniprot")
+        # Pinned: an unpinned query that returns rows gets a note (test_unpinned_note.py).
+        call(
+            sparql_query="SELECT ?s FROM <http://sparql.uniprot.org/uniprot> WHERE { ?s ?p ?o }",
+            database="uniprot",
+        )
     )
     assert out == HAS_DATA
 
