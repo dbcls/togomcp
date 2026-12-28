@@ -17,8 +17,9 @@ What the collection layer records today (per JSONL line):
   SPARQL an ``extra`` dict with
   endpoint_url, query_sha256, sparql_status (ok|timeout|endpoint_unresponsive|
   pool_exhausted|network_error|http_4xx|http_5xx|http_gateway), http_code,
-  n_bytes, n_rows, and — when the liveness probe ran — liveness_probe
-  (passed|failed).
+  n_bytes, n_rows (both as the endpoint sent them), large_result
+  (noted|truncated) when run_sparql flagged the size, and — when the liveness
+  probe ran — liveness_probe (passed|failed).
 
 This module derives, per calendar month (UTC):
   * per-tool: call count, error count/rate, duration p50/p95/mean

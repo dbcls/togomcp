@@ -225,7 +225,8 @@ async def get_sparql_endpoints() -> dict[str, Any]:
         "lines diagnosing it. An empty result is not an endpoint failure, and "
         "it has two causes with opposite answers (the data is genuinely absent, or one triple pattern "
         "is wrong and the real answer is non-zero). The block names the probe "
-        "that tells them apart."
+        "that tells them apart. A result over 1 MB starts with `#` lines naming the usual "
+        "causes of unintended rows; over 10 MB, only the first rows are returned, with the total."
     ),
 )
 async def run_sparql(
@@ -314,7 +315,8 @@ async def run_sparql(
     # may want, and preserving the body keeps ONE output shape for both empty kinds.
     # The dataset-clause warning goes first and fires whatever the result: in that
     # shape a non-empty answer (ASK true, COUNT(*) = 1) is exactly the wrong one.
-    empty = _empty_result_note(csv_text, sparql_query)
+    csv_text, large = _limit_result(csv_text)
+    empty = _empty_result_note(csv_text, sparql_query) if large is None else None
     # Rows came back and nothing was pinned: they may be inflated. An empty result has
     # its own diagnosis, so the two never stack.
     unpinned = None
@@ -322,8 +324,74 @@ async def run_sparql(
         unpinned = _unpinned_note(sparql_query, database, endpoint_name, endpoint_url)
     if unpinned and (extra := _sparql_extra_var.get()) is not None:
         extra["unpinned_note"] = True
-    notes = (_undeclared_graph_note(sparql_query) or "", unpinned or "", empty or "")
+    if large and (extra := _sparql_extra_var.get()) is not None:
+        extra["large_result"] = "truncated" if large.startswith("# TRUNCATED") else "noted"
+    notes = (large or "", _undeclared_graph_note(sparql_query) or "", unpinned or "", empty or "")
     return f"{''.join(notes)}{csv_text}"
+
+
+# --------------------------------------------------------------------------- #
+# Very large results
+#
+# Virtuoso reports no Cartesian product: it returns the rows. On 2026-12-29 one query
+# for two PDB entries came back as 1,000,000 rows (162 MB) and cost the client its
+# session. In the production log to 2026-12-27, 39 of 29,376 calls passed 1 MB and 12
+# passed 10 MB. 18 of the 39 were one product: `OPTIONAL { ?a up:disease ?d }`, then
+# ?d's label from the diseases graph, which pairs every annotation without a disease
+# with all 6,959 diseases. The others over 1 MB include legitimate exports (ChEBI
+# InChIKeys 5.6 MB, GWAS genes 9.3 MB), so those are returned whole, with a note.
+#
+# A truncated result keeps only a sample: a large partial table would be taken for all.
+# At the TOOL layer for the reason given below: chembl.py and others parse the CSV.
+# --------------------------------------------------------------------------- #
+
+_LARGE_RESULT_CHARS = 1_000_000
+_MAX_RESULT_CHARS = 10_000_000
+_ENDPOINT_MAX_ROWS = 1_000_000  # pdb and sib, 2026-12-29: a match of 1,377,883 rows came back as this many
+_SAMPLE_ROWS = 100
+_SAMPLE_CHARS = 20_000
+
+
+def _sample(csv_text: str) -> tuple[str, int]:
+    """The header and the first rows, cut between rows; and how many rows that is."""
+    pos = end = quotes = rows = 0
+    while rows <= _SAMPLE_ROWS:  # <=: the header counts as one
+        nl = csv_text.find("\n", pos)
+        if nl < 0 or nl >= _SAMPLE_CHARS:
+            break
+        quotes += csv_text.count('"', pos, nl)
+        pos = nl + 1
+        if quotes % 2 == 0:  # otherwise the newline is inside a quoted value
+            end, rows = pos, rows + 1
+    return csv_text[:end], max(rows - 1, 0)
+
+
+def _limit_result(csv_text: str) -> tuple[str, str | None]:
+    """(text to return, `#`-prefixed note or None)."""
+    size = len(csv_text)
+    if size <= _LARGE_RESULT_CHARS:
+        return csv_text, None
+    # A newline count, not a parse: a literal holding a newline makes it an over-estimate.
+    n_rows = max(csv_text.count("\n") - 1, 1)
+    total = f"about {n_rows:,} rows, {size / 1e6:.1f} MB"
+    if size > _MAX_RESULT_CHARS:
+        csv_text, shown = _sample(csv_text)
+        lines = [
+            f"TRUNCATED: the result is {total}. Only the first {shown} rows are below.",
+            "Do not count, rank or list from them.",
+        ]
+    else:
+        lines = [f"LARGE RESULT: {total}, all returned below."]
+    if n_rows >= _ENDPOINT_MAX_ROWS:
+        lines.append("The endpoint itself stops at 1,000,000 rows without saying so: there may be more.")
+    lines += [
+        "If you did not expect this many rows, the query is probably wrong. The endpoint gives no error for:",
+        "  - a variable that joins nothing. After OPTIONAL { ?a :p ?x }, a later pattern on ?x",
+        "    pairs every row that has no ?x with everything. Move that pattern inside the OPTIONAL (Usage Guide trap #14).",
+        "  - a VALUES block ignored next to UNION + BIND + OPTIONAL. Repeat VALUES in each branch.",
+        "Check with SELECT (COUNT(*) AS ?n). If the size is right, fetch it in parts: ORDER BY + LIMIT/OFFSET.",
+    ]
+    return csv_text, "\n".join(f"# {line}" for line in lines) + "\n"
 
 
 # --------------------------------------------------------------------------- #

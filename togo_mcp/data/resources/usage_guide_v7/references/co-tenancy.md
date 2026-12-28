@@ -120,3 +120,32 @@ OMA**, dropping every protein with no OMA record. It returned a wrong count (248
     `http://www.geneontology.org/formats/oboInOwl#MONDO_0007915` (verified 2026-11-27), so every
     pattern on it returns 0 rows. Always declare
     `PREFIX obo: <http://purl.obolibrary.org/obo/>`.
+14. **Never join on a variable that only an `OPTIONAL` may bind: the result is a Cartesian
+    product, with no error.** An unbound variable is compatible with every value, so a row whose
+    `OPTIONAL` found nothing pairs with everything the later pattern matches. This is standard
+    SPARQL, not an endpoint fault, and the graph pin does not prevent it.
+
+    ```sparql
+    PREFIX cco: <http://rdf.ebi.ac.uk/terms/chembl#>
+    PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+    SELECT ?t ?c ?l
+    FROM <http://rdf.ebi.ac.uk/dataset/chembl>
+    WHERE {
+      VALUES ?t { <http://rdf.ebi.ac.uk/resource/chembl/target/CHEMBL612545>    # has no component
+                  <http://rdf.ebi.ac.uk/resource/chembl/target/CHEMBL268> }
+      # WRONG, 12,987 rows: the first target gets the label of every component in ChEMBL
+      #   OPTIONAL { ?t cco:hasTargetComponent ?c }
+      #   OPTIONAL { ?c a cco:TargetComponent ; rdfs:label ?l }
+      # RIGHT, 2 rows
+      OPTIONAL { ?t cco:hasTargetComponent ?c . ?c a cco:TargetComponent ; rdfs:label ?l }
+    }
+    ```
+
+    If `?c` must be kept when it has no label, nest: `OPTIONAL { ?t cco:hasTargetComponent ?c .
+    OPTIONAL { ?c rdfs:label ?l } }`. The same holds when the two patterns sit in different
+    graphs: put both `GRAPH` blocks inside one `OPTIONAL`.
+
+    A `LIMIT` hides it, so look for one subject repeated with unrelated values. Most often seen in
+    production on UniProt annotations and disease names (`up:disease`, then `skos:prefLabel` from
+    the diseases graph): each annotation without a disease was paired with all 6,959 diseases
+    (18 of the 39 results over 1 MB in the log to 2026-12-27). Counts verified 2026-12-29.

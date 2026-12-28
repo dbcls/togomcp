@@ -14,6 +14,12 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 ## [Unreleased]
 
 ### Fixed
+- **`run_sparql` no longer returns results of any size.** A query for two PDB entries came back as 1,000,000 rows
+  (162 MB) and ended the client's session. Over 10 MB, only the first rows (at most 100) are now returned, with the
+  total. Between 1 and 10 MB the result is still complete. Both start with `#` lines naming the two causes seen, which
+  the endpoint does not report: an accidental Cartesian product (18 of the 39 logged results over 1 MB joined UniProt
+  annotations to all 6,959 diseases), and a `VALUES` block that Virtuoso ignored. No legitimate export in the log was
+  over 10 MB.
 - **`togoid_convertId` and `togoid_getRelation` now say that only the first relation of a pair is used.** Five TogoID
   pairs carry more than one. `chembl_target,uniprot` returns single-protein targets only; the other 2,156 targets with
   UniProt proteins (families, complexes, protein-protein interactions and five more types) gave an empty result that
@@ -43,6 +49,8 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 - Recipes are checked like MIE examples: `scripts/check_mie_examples.py --joins`, the benchmark leakage check, and the
   weekly drift workflow.
 - `chembl` MIE example `target_proteins`: targets of every type mapped to their UniProt proteins.
+- Guide, trap 14: do not join on a variable that only an `OPTIONAL` may bind. It gives a Cartesian product without an
+  error on any database (2 rows became 12,987 in ChEMBL).
 - Guide: why the 15-item `VALUES` advice exists (copying errors, not the endpoint, which took 1,000 IRIs and refused
   2,000), and measured limits of `SERVICE` calls from `ebi` to `sib`.
 

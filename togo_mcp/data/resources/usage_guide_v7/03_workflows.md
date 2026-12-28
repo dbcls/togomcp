@@ -108,3 +108,7 @@ returns 0 unexpectedly, or pinned ≠ unpinned.
     graph keys each side by TogoID's canonical form, often not the source database's own
     IRI, so the join returns 0 and reads as "no data". Probe one row of the relation
     graph for both IRI forms before joining.
+14. **Never join on a variable that only an `OPTIONAL` may bind.** After
+    `OPTIONAL { ?a :p ?x }`, a second `OPTIONAL { ?x rdfs:label ?l }` gives every row
+    without `?x` *all* the labels: a Cartesian product, with no error. Put both patterns in
+    one block: `OPTIONAL { ?a :p ?x . ?x rdfs:label ?l }`. (12 and 13 are in the reference file.)
