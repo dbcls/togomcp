@@ -1,0 +1,38 @@
+join: [chembl, uniprot]
+date: "2026-12-28"
+meaning: The UniProt proteins that make up a ChEMBL target. One target has 1 protein (single protein) or several (family, complex, protein-protein interaction).
+route: ChEMBL holds the UniProt IRIs, used unchanged by UniProt. Start from ChEMBL in BOTH directions, then carry the IRIs to UniProt.
+examples:
+  - id: step_1_chembl
+    database: chembl
+    # reverse direction: VALUES ?uniprot { ... } instead of VALUES ?target
+    sparql: |
+      PREFIX cco: <http://rdf.ebi.ac.uk/terms/chembl#>
+      PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+      SELECT DISTINCT ?target ?targetType ?uniprot
+      FROM <http://rdf.ebi.ac.uk/dataset/chembl>
+      WHERE {
+        VALUES ?target { <http://rdf.ebi.ac.uk/resource/chembl/target/CHEMBL2608>
+                         <http://rdf.ebi.ac.uk/resource/chembl/target/CHEMBL2095172> }
+        ?target cco:targetType ?targetType ;
+                cco:hasTargetComponent/skos:exactMatch ?uniprot .
+        FILTER(STRSTARTS(STR(?uniprot), "http://purl.uniprot.org/uniprot/"))
+      }
+    verified: {row_count: 4, has_values: [P10253, P14867, P18507, P47870], date: "2026-12-28"}
+  - id: step_2_uniprot
+    database: uniprot
+    sparql: |
+      PREFIX up: <http://purl.uniprot.org/core/>
+      PREFIX uniprot: <http://purl.uniprot.org/uniprot/>
+      SELECT ?uniprot ?mnemonic
+      FROM <http://sparql.uniprot.org/uniprot>
+      WHERE {
+        VALUES ?uniprot { uniprot:P10253 uniprot:P14867 uniprot:P18507 uniprot:P47870 }
+        ?uniprot a up:Protein ; up:mnemonic ?mnemonic .
+      }
+    verified: {row_count: 4, has_values: [LYAG_HUMAN, GBRA1_HUMAN], date: "2026-12-28"}
+drops:
+  - 234 of ChEMBL's 12,371 accessions are no longer in UniProt; step 2 omits them silently (221 of 13,209 targets).
+other_routes:
+  - TogoID `chembl_target,uniprot` gives single-protein targets only; the other 2,156 targets come back empty, without an error.
+  - UniProt's own ChEMBL xref and TogoID `uniprot,chembl_target` list a family or complex only for a protein that has no single-protein target.

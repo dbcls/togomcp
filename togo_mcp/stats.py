@@ -652,7 +652,8 @@ def call_kind(rec: dict[str, Any]) -> str:
     """
     tool = rec.get("tool")
     if tool == _MIE_TOOL:
-        return "mie"
+        # join_with returns a join recipe, not the MIE: counting it would overstate MIE reads.
+        return "other" if (rec.get("args") or {}).get("join_with") else "mie"
     if tool == _GRAPHS_TOOL:
         return "graphs"
     if tool in _SEARCH_TOOL_DB:

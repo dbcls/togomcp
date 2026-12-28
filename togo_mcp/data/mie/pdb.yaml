@@ -142,7 +142,7 @@ global_gotchas:                    # the few that bite ANY query on this DB — 
 # ── examples: verified, executable atoms. The mmCIF category–item shape is universal:
 #    ?entry pdbo:has_<X>Category / pdbo:has_<X> ?node — every example below rides that path.
 #    Neutral illustrative subjects (carbonic anhydrase EC 4.2.1.1, immunoglobulin PF00047, Bos taurus 9913,
-#    hen lysozyme P00698) — deliberately NOT the benchmark's kinase/protease/biotin subjects (§4.6). ──
+#    human lysozyme P61626) — deliberately NOT the benchmark's kinase/protease/biotin subjects (§4.6). ──
 examples:
   - id: count_entries
     intent: count structural entries correctly (the entry-filter + graph-pin recipe)
@@ -276,8 +276,8 @@ examples:
       - "Each segment also exposes a dedicated IRI (pdbo:link_to_pfam / link_to_interpro / link_to_cath / link_to_scop, and pdbo:link_to_go in obo form <http://purl.obolibrary.org/obo/GO_…>) — use those to join out to the domain/ontology DB (example xdb_go_labels)."
 
   - id: uniprot_structures
-    intent: all PDB structures of one protein, via the UniProt cross-reference
-    question: "Which PDB structures correspond to UniProt P00698 (hen egg-white lysozyme)?"
+    intent: all PDB structures of one protein, via BOTH UniProt cross-references (deposited + SIFTS)
+    question: "Which PDB structures correspond to UniProt P61626 (human lysozyme)?"
     complexity: basic
     sparql: |
       PREFIX pdbo: <http://rdf.wwpdb.org/schema/pdbx-with-vrptx-v50.owl#>
@@ -285,16 +285,28 @@ examples:
       SELECT ?entry_id (SAMPLE(?title) AS ?title)
       FROM <http://rdfportal.org/dataset/pdb>
       WHERE {
-        ?entry a pdbo:datablock .
-        FILTER(STRSTARTS(STR(?entry), "http://rdf.wwpdb.org/pdb/"))
+        { ?entry pdbo:has_struct_refCategory/pdbo:has_struct_ref/pdbo:link_to_uniprot <http://purl.uniprot.org/uniprot/P61626> }   # as deposited
+        UNION
+        { ?entry pdbo:has_pdbx_sifts_unp_segmentsCategory/pdbo:has_pdbx_sifts_unp_segments/pdbo:link_to_uniprot <http://purl.uniprot.org/uniprot/P61626> }   # SIFTS
         BIND(STRAFTER(STR(?entry), "http://rdf.wwpdb.org/pdb/") AS ?entry_id)
-        ?entry pdbo:has_struct_refCategory/pdbo:has_struct_ref/pdbo:link_to_uniprot <http://purl.uniprot.org/uniprot/P00698> .
         OPTIONAL { ?entry dc:title ?title }
       }
       GROUP BY ?entry_id
-      LIMIT 10
-    verified: {min_rows: 10, distinct_structures_total: 1375, date: "2026-12-28"}
-    teaches: "struct_ref carries the primary UniProt link: pdbo:link_to_uniprot → <http://purl.uniprot.org/uniprot/ACCESSION> (92% of entries). Filter by a known accession to list every structure of that protein. Residue-level mapping is the sibling pdbx_sifts_unp_segments (unp_acc, unp_start/end)."
+      ORDER BY ?entry_id
+    verified: {row_count: 215, has_values: ["207L"], struct_ref_only: 202, sifts_only: 213, date: "2026-12-28"}
+    teaches: "Two nodes carry pdbo:link_to_uniprot → <http://purl.uniprot.org/uniprot/ACCESSION>: struct_ref (239,605 entries, 92%), which keeps the accession as deposited, and pdbx_sifts_unp_segments (195,302 entries, 75%), which also has the residue mapping (unp_acc, unp_start/end). From an accession to structures, UNION both; the 215 here are exactly the entries UniProt lists for P61626."
+    traps_avoided:
+      - say: "struct_ref accessions can be OUT OF DATE, with no error: 13 human lysozyme entries (e.g. 207L) still carry P00695, which UniProt replaced with P61626, so struct_ref alone misses them. In a sample of 58,764 entries, 7.6% of the struct_ref pairs pointed to accessions no longer in UniProt."
+        check:
+          kind: count
+          date: "2026-12-28"
+          query: |
+            PREFIX pdbo: <http://rdf.wwpdb.org/schema/pdbx-with-vrptx-v50.owl#>
+            SELECT (COUNT(DISTINCT ?entry) AS ?n) FROM <http://rdfportal.org/dataset/pdb>
+            WHERE { ?entry pdbo:has_struct_refCategory/pdbo:has_struct_ref/pdbo:link_to_uniprot <http://purl.uniprot.org/uniprot/P00695> ;
+                           pdbo:has_pdbx_sifts_unp_segmentsCategory/pdbo:has_pdbx_sifts_unp_segments/pdbo:link_to_uniprot <http://purl.uniprot.org/uniprot/P61626> }
+          expect: {value: 13, tolerance: 0.01}
+      - "In the other direction (entries to accessions) do NOT union: it returns the old accession beside the current one. Start from UniProt instead: get_MIE_file(database=\"pdb\", join_with=\"uniprot\") has the verified queries."
 
   - id: oligomeric_state
     intent: distribution of biological oligomeric state over a function-scoped set (assembly axis)
@@ -425,7 +437,7 @@ examples:
 # ── schema_delta: non-obvious predicates/structure NO example above already demonstrates. ──
 schema_delta:
   - "Category–item shape is universal: entry --pdbo:has_<X>Category--> node --pdbo:has_<X>--> typed item, and every item back-links pdbo:of_datablock → entry. Item predicates are dotted, e.g. pdbo:exptl.method, pdbo:refine.ls_d_res_high."
-  - "Engineered mutations: pdbo:has_struct_ref_seq_difCategory/pdbo:has_struct_ref_seq_dif → node with pdbo:struct_ref_seq_dif.details (\"engineered mutation\"|\"expression tag\"|\"variant\"|\"conflict\"), .mon_id (residue in the structure), .pdbx_seq_db_accession_code (the UniProt acc). THE route for 'structures with mutation X'."
+  - "Engineered mutations: pdbo:has_struct_ref_seq_difCategory/pdbo:has_struct_ref_seq_dif → node with pdbo:struct_ref_seq_dif.details (\"engineered mutation\"|\"expression tag\"|\"variant\"|\"conflict\"; compare with LCASE, as 13% of engineered mutations are stored in other letter case, mostly capitals), .mon_id (residue in the structure), .pdbx_seq_db_accession_code (the accession as deposited, so it can be out of date: example uniprot_structures; it is a UniProt one where .pdbx_seq_db_name is \"UNP\", 99% of nodes). THE route for 'structures with mutation X'."
   - "Bonds: pdbo:has_struct_connCategory/pdbo:has_struct_conn → .conn_type_id controlled value \"disulf\"|\"metalc\"|\"covale\"|\"hydrog\"; .ptnr1_auth_comp_id / .ptnr2_auth_comp_id name the two partners (e.g. \"HIS\"/\"HEM\" for a metal coordination)."
   - "Modified residues / PTMs: pdbo:has_pdbx_struct_mod_residueCategory/pdbo:has_pdbx_struct_mod_residue → .auth_comp_id (modified code), .parent_comp_id (unmodified parent)."
   - "Ligand binding sites: pdbo:has_struct_siteCategory/pdbo:has_struct_site → .pdbx_auth_comp_id (the bound ligand code, e.g. \"SO4\"), .details."
@@ -444,13 +456,13 @@ id_join_map:
     taxonomy: "pdbo:link_to_taxonomy_source (<http://purl.uniprot.org/taxonomy/N>) on entity_src_gen/nat → co-hosted NCBI-taxonomy ontology graph for names/rank"
     mesh_mondo_uberon_cl: "~42 co-hosted ontology graphs are all GRAPH-joinable on this endpoint by their obo/purl IRIs"
   xrefs:                          # outbound IRIs carried on PDB nodes (bridge to other endpoints)
-    uniprot:  "pdbo:link_to_uniprot → <http://purl.uniprot.org/uniprot/ACC> on struct_ref (~92%) AND residue-level on pdbx_sifts_unp_segments; query the SIB endpoint with these accessions (example uniprot_structures)"
+    uniprot:  "pdbo:link_to_uniprot → <http://purl.uniprot.org/uniprot/ACC> on struct_ref and on pdbx_sifts_unp_segments. struct_ref can hold replaced accessions (example uniprot_structures); to join with UniProt records use get_MIE_file(database=\"pdb\", join_with=\"uniprot\")"
     enzyme:   "pdbo:link_to_enzyme → <http://purl.uniprot.org/enzyme/EC> on the entity (45%; example ec_enum)"
     pfam_interpro_cath_scop: "pdbo:link_to_pfam / link_to_interpro / link_to_cath / link_to_scop on SIFTS segments (77% of entries carry SIFTS)"
     doi_pubmed: "pdbo:link_to_doi (<http://doi.org/…>) + pdbo:link_to_pubmed (<http://rdf.ncbi.nlm.nih.gov/pubmed/PMID>) on the citation node"
     emdb_bmrb: "pdbo:database_2.database_id \"EMDB\" (cryo-EM map) / \"BMRB\" (NMR) with .database_code"
   bridged_via_togoid:             # UniProt full records / other RDF Portal DBs on OTHER endpoints
-    - "PDB entry ID ↔ UniProt / other DBs via togoid_convertId(\"pdb\", …) when materialising accession lists for a separate-endpoint federation."
+    - "PDB entry ID ↔ other DBs via togoid_convertId(route=\"pdb,<target>\"). For UniProt prefer xrefs.uniprot: TogoID returns the struct_ref accessions, outdated ones included (207L → P00695)."
 
 # ── byte-count footer (spec §5 item 7) ──
 # v2: `wc -c togo_mcp/data/mie/pdb.yaml` = 52122 bytes

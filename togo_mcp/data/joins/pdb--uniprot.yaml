@@ -1,0 +1,37 @@
+join: [pdb, uniprot]
+date: "2026-12-28"
+meaning: The UniProt proteins present in a PDB entry. Many to many; one entry can hold many proteins.
+route: Start from UniProt in BOTH directions. It holds the PDB entry IRIs, used unchanged by PDB, with current accessions. For entries it does not return, try step 2, then struct_ref (other_routes).
+examples:
+  - id: step_1_uniprot
+    database: uniprot
+    # reverse direction: VALUES ?protein { ... } instead of VALUES ?entry
+    sparql: |
+      PREFIX up: <http://purl.uniprot.org/core/>
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      SELECT ?entry ?protein ?mnemonic
+      FROM <http://sparql.uniprot.org/uniprot>
+      WHERE {
+        VALUES ?entry { <http://rdf.wwpdb.org/pdb/207L> <http://rdf.wwpdb.org/pdb/1A0O> }
+        ?entry up:database <http://purl.uniprot.org/database/PDB> .
+        ?protein rdfs:seeAlso ?entry ; up:mnemonic ?mnemonic .
+      }
+    verified: {row_count: 3, has_values: [P61626, P0AE67, P07363], date: "2026-12-28"}
+  - id: step_2_pdb_sifts
+    database: pdb
+    sparql: |
+      PREFIX pdbo: <http://rdf.wwpdb.org/schema/pdbx-with-vrptx-v50.owl#>
+      SELECT DISTINCT ?entry ?uniprot
+      FROM <http://rdfportal.org/dataset/pdb>
+      WHERE {
+        VALUES ?entry { <http://rdf.wwpdb.org/pdb/207L> <http://rdf.wwpdb.org/pdb/1A0O> }
+        ?entry pdbo:has_pdbx_sifts_unp_segmentsCategory/pdbo:has_pdbx_sifts_unp_segments/pdbo:link_to_uniprot ?uniprot .
+      }
+    verified: {row_count: 3, has_values: [P61626, P0AE67, P07363], date: "2026-12-28"}
+drops:   # measured on the entries whose ID starts with 1 or 7 (58,764 with any link)
+  - UniProt (step 1) lacks 4% of the entries (2,341). Step 2 has 739 of them; struct_ref has the rest.
+  - SIFTS (step 2) lacks 9% of the pairs UniProt has.
+  - Adding up:reviewed 1 to step 1 cuts the entries from 230,188 to 182,397 (all of UniProt).
+other_routes:
+  - PDB struct_ref (pdbo:link_to_uniprot on has_struct_ref) keeps the accession as deposited. 7.6% of its pairs point to accessions no longer in UniProt, and it lacks 14% of UniProt's pairs. Entry 207L gives P00695, replaced by P61626.
+  - TogoID `pdb,uniprot` returns the struct_ref pairs, so it has the same gaps.

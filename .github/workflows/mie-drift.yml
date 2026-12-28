@@ -29,6 +29,7 @@ on:
   pull_request:
     paths:
       - "togo_mcp/data/mie/**"
+      - "togo_mcp/data/joins/**"
       - "scripts/check_mie_examples.py"
       - "scripts/check_mie_gotchas.py"
       - "scripts/check_mie_leakage.py"
@@ -96,6 +97,10 @@ jobs:
         if: steps.dbs.outputs.list != ''
         run: python scripts/check_mie_gotchas.py ${{ steps.dbs.outputs.list }}
 
+      # A handful of cheap queries, so all recipes run whichever file the PR touched.
+      - name: Join recipes must execute and match
+        run: python scripts/check_mie_examples.py --joins
+
   weekly-corpus:
     name: Whole-corpus drift sweep
     if: github.event_name != 'pull_request'
@@ -131,6 +136,10 @@ jobs:
             echo '```'
             python scripts/check_mie_examples.py 2>&1 | sed -n '/^MIE EXAMPLE CHECK/,$p'
             echo '```'
+            echo "## Join recipes"
+            echo '```'
+            python scripts/check_mie_examples.py --joins 2>&1 | sed -n '/^MIE EXAMPLE CHECK/,$p'
+            echo '```'
             echo "## Falsifiable claims"
             echo '```'
             python scripts/check_mie_gotchas.py --all 2>&1 \
@@ -141,8 +150,9 @@ jobs:
           } > report.md
           # Re-run for the exit codes alone; the reports above already hold the detail.
           python scripts/check_mie_examples.py >/dev/null 2>&1 && ex=0 || ex=$?
+          python scripts/check_mie_examples.py --joins >/dev/null 2>&1 && jx=0 || jx=$?
           python scripts/check_mie_gotchas.py --all >/dev/null 2>&1 && gx=0 || gx=$?
-          echo "drift=$(( ex + gx ))" >> "$GITHUB_OUTPUT"
+          echo "drift=$(( ex + jx + gx ))" >> "$GITHUB_OUTPUT"
 
       - name: Open or update the drift issue
         if: steps.sweep.outputs.drift != '0'

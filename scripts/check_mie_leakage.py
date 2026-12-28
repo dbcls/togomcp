@@ -65,6 +65,7 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parents[1]
 MIE_DIR = ROOT / "togo_mcp" / "data" / "mie"
+JOINS_DIR = ROOT / "togo_mcp" / "data" / "joins"
 QUESTIONS_DIR = ROOT / "benchmark" / "questions"
 WAIVERS_FILE = Path(__file__).resolve().parent / "mie_leakage_waivers.yaml"
 
@@ -224,12 +225,22 @@ def apply_waivers(hits, canonical, waivers):
     return unwaived, stale
 
 
-def load_corpus(mie_dir, questions_dir, dbs=None):
+def load_corpus(mie_dir, questions_dir, dbs=None, joins_dir=None):
     mies = {}
     for f in sorted(mie_dir.glob("*.yaml")):
         if dbs and f.stem not in dbs:
             continue
         mies[f.stem] = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+    # A join recipe is served for both of its databases, so its queries count as examples of
+    # each. The recipe's prose goes in as `intent`: it names subjects too.
+    for f in sorted(joins_dir.glob("*--*.yaml")) if joins_dir else []:
+        recipe = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+        prose = {k: v for k, v in recipe.items() if k != "examples"}
+        for db in f.stem.split("--"):
+            if db in mies:
+                mies[db].setdefault("examples", []).extend(
+                    {**ex, "id": f"join:{f.stem}/{ex.get('id')}", "intent": prose}
+                    for ex in recipe.get("examples") or [])
     questions = [yaml.safe_load(f.read_text(encoding="utf-8"))
                  for f in sorted(questions_dir.glob("question_*.yaml"))]
     return [q for q in questions if isinstance(q, dict) and q.get("id")], mies
@@ -245,7 +256,7 @@ def main():
         print(f"No {QUESTIONS_DIR.relative_to(ROOT)}/ in this checkout — nothing to check.")
         sys.exit(0)
 
-    questions, mies = load_corpus(MIE_DIR, QUESTIONS_DIR, set(args.dbs) or None)
+    questions, mies = load_corpus(MIE_DIR, QUESTIONS_DIR, set(args.dbs) or None, JOINS_DIR)
     canonical, waivers, malformed = load_waivers(WAIVERS_FILE)
     if args.dbs:  # a partial run can't judge waivers for databases it didn't scan
         waivers = [w for w in waivers if w["database"] in mies]

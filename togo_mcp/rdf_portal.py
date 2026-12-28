@@ -792,6 +792,50 @@ SELECT DISTINCT ?graph WHERE {
     return out.getvalue()
 
 
+def _join_pairs() -> list[tuple[str, str]]:
+    """The database pairs that have a recipe, from the file names in JOINS_DIR."""
+    return [tuple(f.stem.split("--")) for f in sorted(Path(JOINS_DIR).glob("*--*.yaml"))]
+
+
+def _join_pairs_text() -> str:
+    return ", ".join(f"{a}+{b}" for a, b in _join_pairs())
+
+
+def _join_recipe(database: str, join_with: str) -> str:
+    """The recipe for joining two databases, in either argument order."""
+    unknown = [d for d in (database, join_with) if d not in SPARQL_ENDPOINT]
+    if unknown:
+        return (
+            f"Error: Unknown database name: {', '.join(repr(d) for d in unknown)}. Valid "
+            f"database names: {', '.join(sorted(SPARQL_ENDPOINT))}. Do not retry with the "
+            "same value."
+        )
+    if database == join_with:
+        return (
+            f"Error: `database` and `join_with` are both '{database}'. `join_with` takes a "
+            "second, different database. Omit it to get the MIE file."
+        )
+    a, b = sorted((database, join_with))
+    ep_a, ep_b = (SPARQL_ENDPOINT[d]["endpoint_name"] for d in (a, b))
+    where = f"both on endpoint {ep_a}" if ep_a == ep_b else f"endpoints: {a} on {ep_a}, {b} on {ep_b}"
+    recipe = Path(JOINS_DIR).joinpath(f"{a}--{b}.yaml")
+    # Names are registry keys by now, so the path cannot leave JOINS_DIR.
+    if not recipe.exists():
+        return (
+            f"# NO VERIFIED JOIN RECIPE: {a} + {b} ({where})\n"
+            "# This does not mean they cannot be joined. Look at `id_join_map` in both MIE files\n"
+            "# (get_MIE_file without join_with), then compare the number of IDs that matched with\n"
+            "# the number sent: a wrong IRI form or a partial mapping loses rows without an error.\n"
+            f"# Recipes exist for: {_join_pairs_text()}.\n"
+        )
+    return (
+        f"# VERIFIED JOIN RECIPE: {a} + {b} ({where})\n"
+        "# `drops` is what the join loses without an error; report it when it affects the answer.\n"
+        "# Before changing a query, read the MIE file of the database it runs on.\n"
+        f"{recipe.read_text(encoding='utf-8')}"
+    )
+
+
 @mcp.tool(
     **read_only_tool("Get database schema (MIE file)"),
     name="get_MIE_file",
@@ -803,6 +847,14 @@ async def get_MIE_file(
     ] = "",
     dbname: str = "",
     db: str = "",
+    join_with: Annotated[
+        str,
+        Field(
+            description="A second database name. The result is then a short verified recipe "
+            "for joining the two (route, SPARQL, what the join loses) instead of the MIE file. "
+            f"Recipes exist for: {_join_pairs_text()}. Any other pair returns a note saying so."
+        ),
+    ] = "",
 ) -> str:
     """
     Get the MIE file for a specific RDF database in YAML format — verified, executable worked SPARQL examples plus the database's graphs, gotchas, schema deltas and ID/join map — the primary resource for building a correct query.
@@ -832,6 +884,8 @@ async def get_MIE_file(
     database = database or dbname or db
     if not database:
         return "Error: Missing required argument `database` (aliases: `dbname`, `db`)."
+    if join_with:
+        return _join_recipe(database, join_with)
     # `database` becomes a path component: anything but a bare name (`../x`, `/etc/x`)
     # would read an arbitrary *.yaml off the host.
     mie_file = Path(MIE_DIR).joinpath(f"{database}.yaml")

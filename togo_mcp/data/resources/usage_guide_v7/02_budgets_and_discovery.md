@@ -110,6 +110,10 @@ fetch reference file `endpoints.md`: federation works only from a few verified c
 
 Late TogoID use (>50% into the sequence) correlates with worse scores.
 
+**Joining two databases? First try `get_MIE_file(database="chembl", join_with="uniprot")`.** It
+returns a short verified recipe: route, SPARQL and what the join loses. Recipes: `chembl`+`uniprot`,
+`chembl`+`mesh`, `pdb`+`uniprot`; for each, direct SPARQL beats TogoID.
+
 ```
 0. togoid_identifyId(ids)          bare accession → dataset key — DON'T GUESS
 1. togoid_getAllRelation()         discover available routes — call EARLY

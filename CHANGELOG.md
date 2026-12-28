@@ -25,10 +25,23 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
   Six coverage figures were wrong too (PDB is 6.8% of reviewed entries, not 13-15%).
 - **`chembl` MIE: Ensembl can be joined directly** through the UniProt IRI, without TogoID. The header counts are
   re-measured after a ChEMBL reload.
+- **`pdb` MIE: the UniProt example missed structures.** It searched only `struct_ref`, which keeps the accession as
+  deposited, so entries filed under a since-replaced accession were lost without an error (13 of 215 for human
+  lysozyme). `uniprot_structures` now also searches the SIFTS links and returns exactly the entries UniProt lists. The
+  file says which link can be out of date, and no longer suggests TogoID for PDB to UniProt. The note on engineered
+  mutations now warns that 13% of them are stored in another letter case, which an exact match drops.
 - **Four more database names that are not TogoID keys** (`glycosmos`, `brenda`, `ddbj`, `ontology`) are listed in the
   tool descriptions and the guide, and three of them now get a suggestion in the error (`ddbj` already did).
 
 ### Added
+- **`get_MIE_file` takes `join_with`, a second database, and returns a short verified recipe for joining the two**: the
+  route, runnable SPARQL and what the join loses without an error. Three pairs to start: `chembl`+`uniprot`,
+  `chembl`+`mesh` and `pdb`+`uniprot`; any other pair gets a note saying there is no recipe. Calls without `join_with`
+  are unchanged. Measuring the three pairs changed the advice for each: ChEMBL and MeSH join in one query, because
+  ChEMBL's endpoint also hosts MeSH; and PDB's own `struct_ref` links, which TogoID `pdb,uniprot` returns too, keep the
+  accession as deposited, so 7.6% of the sampled pairs point to accessions UniProt no longer has.
+- Recipes are checked like MIE examples: `scripts/check_mie_examples.py --joins`, the benchmark leakage check, and the
+  weekly drift workflow.
 - `chembl` MIE example `target_proteins`: targets of every type mapped to their UniProt proteins.
 - Guide: why the 15-item `VALUES` advice exists (copying errors, not the endpoint, which took 1,000 IRIs and refused
   2,000), and measured limits of `SERVICE` calls from `ebi` to `sib`.

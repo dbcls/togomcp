@@ -128,6 +128,7 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parents[1]
 MIE_DIR = ROOT / "togo_mcp" / "data" / "mie"
+JOINS_DIR = ROOT / "togo_mcp" / "data" / "joins"
 ENDPOINTS_CSV = ROOT / "togo_mcp" / "data" / "resources" / "endpoints.csv"
 
 # Keys whose value is a query the reader is meant to COPY. `wrong_sparql` is
@@ -424,13 +425,17 @@ def main():
     ap.add_argument("--delay", type=float, default=0.3)
     ap.add_argument("--lint-only", action="store_true",
                     help="check verified: shape offline; run no queries")
+    ap.add_argument("--joins", action="store_true",
+                    help="check the join recipes (data/joins/<a>--<b>.yaml) instead of the MIE "
+                         "files; `dbs` are then recipe names, or a database to match in either side")
     args = ap.parse_args()
 
     endpoints_by_db, endpoints_by_name = load_endpoint_map()
-    files = sorted(MIE_DIR.glob("*.yaml"))
+    files = sorted((JOINS_DIR if args.joins else MIE_DIR).glob("*.yaml"))
     if args.dbs:
         want = set(args.dbs)
-        files = [f for f in files if f.stem in want]
+        files = [f for f in files
+                 if f.stem in want or (args.joins and want & set(f.stem.split("--")))]
 
     zero, errs, netfail, stale, skips, ok = [], [], [], [], 0, 0
     drift, malformed = [], []
@@ -447,7 +452,11 @@ def main():
         for jpath, key, q, expect_empty, node in walk_queries(d):
             # Resolve per QUERY, not per file: a cross_db example names the endpoint it
             # must run on, and its own database is often the one place it cannot run.
-            ep, ep_problem = resolve_endpoint(node, db, endpoints_by_db, endpoints_by_name)
+            # A join recipe belongs to two databases, so each of its queries names its own.
+            query_db = node.get("database") if args.joins else db
+            ep, ep_problem = resolve_endpoint(node, query_db, endpoints_by_db, endpoints_by_name)
+            if args.joins and not ep and not ep_problem:
+                ep_problem = f"`database` is missing or unknown: {query_db!r}"
             tag = f"{db} {jpath.lstrip('/')}"
             if ep and own_ep and ep != own_ep:
                 tag += f" @{node.get('endpoint_name') or 'endpoint_url'}"

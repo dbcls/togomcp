@@ -1,0 +1,33 @@
+join: [chembl, mesh]
+date: "2026-12-28"
+meaning: The diseases a molecule was tested in or approved for (ChEMBL drug indications). NOT the molecule's own MeSH heading; ChEMBL has no link to that, so find it by name with search_mesh_descriptor.
+route: One query on ChEMBL's endpoint, which also hosts the MeSH graph. MeSH adds the disease hierarchy; for one exact heading, ChEMBL's cco:hasMesh and cco:hasMeshHeading are enough.
+transform: ChEMBL http://identifiers.org/mesh/D011164 = MeSH http://id.nlm.nih.gov/mesh/D011164. Joined unchanged, they give 0 rows and no error.
+examples:
+  - id: drugs_for_disease_and_subtypes
+    database: chembl
+    sparql: |
+      PREFIX cco: <http://rdf.ebi.ac.uk/terms/chembl#>
+      PREFIX meshv: <http://id.nlm.nih.gov/mesh/vocab#>
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      SELECT DISTINCT ?heading ?molecule ?name ?phase
+      WHERE {
+        GRAPH <http://id.nlm.nih.gov/mesh> {
+          ?d meshv:broaderDescriptor* <http://id.nlm.nih.gov/mesh/D011164> ;   # Porphyrias
+             rdfs:label ?heading .
+        }
+        BIND(IRI(CONCAT("http://identifiers.org/mesh/", STRAFTER(STR(?d), "/mesh/"))) AS ?mesh)
+        GRAPH <http://rdf.ebi.ac.uk/dataset/chembl> {
+          ?ind a cco:DrugIndication ; cco:hasMesh ?mesh ; cco:hasMolecule ?molecule ;
+               cco:highestDevelopmentPhase ?phase .   # 4 = approved
+          ?molecule rdfs:label ?name .
+        }
+      }
+    verified: {row_count: 23, has_values: ["Porphyria, Variegate", HEMIN], date: "2026-12-28"}
+drops:
+  - Without broaderDescriptor*, only 5 of these 23 rows are found. Indications sit on the specific subtype.
+  - 6 of ChEMBL's 2,178 MeSH IDs are not in the loaded MeSH graph (118 of 60,055 indications, 97 of them D000098943, Uveal Melanoma). Query those by the ChEMBL IRI alone.
+  - Only 8,683 of 60,055 indications are phase 4. The rest are trials, not approvals.
+  - A salt and its parent are separate molecules, each with its own indications.
+other_routes:
+  - TogoID `chembl_compound,mesh` gives the same meaning, without the phase.
