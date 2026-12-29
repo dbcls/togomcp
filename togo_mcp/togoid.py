@@ -109,6 +109,12 @@ _DATASET_ALIAS_HINTS: dict[str, tuple[str, ...]] = {
     "ensembl": ("ensembl_gene", "ensembl_transcript", "ensembl_protein"),
     "oma": ("oma_protein", "oma_group"),
     "mbgd": ("mbgd_gene", "mbgd_organism"),
+    # `database=` names whose main identifier TogoID files under another key
+    "glycosmos": ("glytoucan",),
+    "brenda": ("ec",),
+    # `ontology` spans many vocabularies; suggestions are capped at 4, so this is a
+    # selection of those with a TogoID key and no `database=` of their own.
+    "ontology": ("uberon", "cl", "hp_phenotype", "efo_disease"),
 }
 
 
@@ -390,7 +396,8 @@ async def getRelation(source: str, target: str) -> str:
     RETURNS a JSON string of a bare array of relationship objects, each with
     `forward` (label from source to target), `reverse` (label from target to
     source), and `description` (explanation of the link). An empty array means
-    no direct route exists.
+    no direct route exists. Several objects mean several relations; convertId and
+    countId use only the first.
 
     DIRECTION IS NOT A CONSTRAINT ON TRAVERSAL. TogoID registers each pair in
     one direction only (274 of 308 pairs have no reverse entry), but convertId
@@ -406,14 +413,16 @@ async def getRelation(source: str, target: str) -> str:
     through a grouping dataset (taxonomy, go, a pathway) is flagged: it links
     every member of the group, not equivalent IDs.
 
-    TogoID KEYS ARE NOT THE run_sparql/get_MIE_file `database` NAMES. Six
+    TogoID KEYS ARE NOT THE run_sparql/get_MIE_file `database` NAMES. Ten
     differ, and passing the database name fails: pubchem → `pubchem_compound`
     (CID) / `pubchem_substance` / `pubchem_pathway`; chembl → `chembl_compound`
     (molecule) / `chembl_target`; reactome → `reactome_pathway` /
     `reactome_reaction`; ensembl → `ensembl_gene` / `ensembl_protein` /
     `ensembl_transcript`; oma → `oma_protein` / `oma_group`; mbgd → `mbgd_gene`
-    / `mbgd_organism`. The others (chebi, uniprot, pdb, mesh, ncbigene, hgnc,
-    go, …) are the same in both.
+    / `mbgd_organism`; glycosmos → `glytoucan`; brenda → `ec`; ddbj → `insdc` /
+    `insdc_cds`; ontology → the vocabulary's own key (`uberon`, `cl`,
+    `hp_phenotype`, `efo_disease`). chebi, uniprot, pdb, mesh, ncbigene, hgnc,
+    go and others are the same in both; some databases have no TogoID key.
 
     Args:
         source: Source TogoID dataset key (e.g., 'uniprot', 'ncbigene',
@@ -932,24 +941,30 @@ async def convertId(
     both sides (`GO:0005515`), even for bare input; SPARQL needs the IRI form
     (`obo:GO_0005515`).
 
+    A PAIR CAN CARRY SEVERAL RELATIONS, AND ONLY THE FIRST IS USED; the others
+    (listed by getRelation) are dropped without an error. `chembl_target,uniprot`
+    covers single-protein targets only: families and complexes come back empty, so
+    use ChEMBL SPARQL (chembl MIE). Also affected: chembl_compound–chembl_target,
+    nando–mondo, glytoucan–uniprot, cellosaurus–uberon.
+
     getRelation() reports whether a single pair exists (and, when it does not,
     lists multi-hop routes); countId() reports how many IDs would convert.
 
-    Route keys are checked against TogoID's dataset list before the request is
-    sent, so a key that does not exist comes back naming itself with
-    suggestions. Guessed names are the most common failure: NCBI/GenBank/ENA/DDBJ
+    An unknown route key is an error with suggestions. NCBI/GenBank/ENA/DDBJ
     **protein** accessions (e.g. AEK21611) are `insdc_cds`, not `ncbi_protein`;
     NCBI Gene IDs are `ncbigene`; UniProt is `uniprot`. identifyId() maps a bare
     accession to candidate dataset keys.
 
-    TogoID KEYS ARE NOT THE run_sparql/get_MIE_file `database` NAMES. Six
+    TogoID KEYS ARE NOT THE run_sparql/get_MIE_file `database` NAMES. Ten
     differ, and passing the database name fails: pubchem → `pubchem_compound`
     (CID) / `pubchem_substance` / `pubchem_pathway`; chembl → `chembl_compound`
     (molecule) / `chembl_target`; reactome → `reactome_pathway` /
     `reactome_reaction`; ensembl → `ensembl_gene` / `ensembl_protein` /
     `ensembl_transcript`; oma → `oma_protein` / `oma_group`; mbgd → `mbgd_gene`
-    / `mbgd_organism`. The others (chebi, uniprot, pdb, mesh, ncbigene, hgnc,
-    go, …) are the same in both.
+    / `mbgd_organism`; glycosmos → `glytoucan`; brenda → `ec`; ddbj → `insdc` /
+    `insdc_cds`; ontology → the vocabulary's own key (`uberon`, `cl`,
+    `hp_phenotype`, `efo_disease`). chebi, uniprot, pdb, mesh, ncbigene, hgnc,
+    go and others are the same in both; some databases have no TogoID key.
 
     Args:
         ids: Source IDs. Accepts either a list of strings
@@ -963,7 +978,7 @@ async def convertId(
                 - 'ncbigene,uniprot' (Gene → Protein)
                 - 'uniprot,pdb' (Protein → 3D Structure)
                 - 'ncbigene,ensembl_gene' (NCBI Gene → Ensembl Gene)
-                - 'chembl_target,uniprot' (Drug Target → Protein)
+                - 'chembl_target,uniprot' (Single-protein Drug Target → Protein)
                 - 'uniprot,chembl_target' (Protein → Drug Target)
                 - 'ncbigene,hgnc' (Gene → HGNC symbol)
                 - 'chebi,pubchem_compound' (ChEBI → PubChem CID)
@@ -1043,14 +1058,16 @@ async def countId(source: str, target: str, ids: str | list[str]) -> dict:
     This is a single-hop, pairwise check: pass `source` and `target` as two
     separate args (unlike convertId, which takes one comma-joined `route`).
 
-    TogoID KEYS ARE NOT THE run_sparql/get_MIE_file `database` NAMES. Six
+    TogoID KEYS ARE NOT THE run_sparql/get_MIE_file `database` NAMES. Ten
     differ, and passing the database name fails: pubchem → `pubchem_compound`
     (CID) / `pubchem_substance` / `pubchem_pathway`; chembl → `chembl_compound`
     (molecule) / `chembl_target`; reactome → `reactome_pathway` /
     `reactome_reaction`; ensembl → `ensembl_gene` / `ensembl_protein` /
     `ensembl_transcript`; oma → `oma_protein` / `oma_group`; mbgd → `mbgd_gene`
-    / `mbgd_organism`. The others (chebi, uniprot, pdb, mesh, ncbigene, hgnc,
-    go, …) are the same in both.
+    / `mbgd_organism`; glycosmos → `glytoucan`; brenda → `ec`; ddbj → `insdc` /
+    `insdc_cds`; ontology → the vocabulary's own key (`uberon`, `cl`,
+    `hp_phenotype`, `efo_disease`). chebi, uniprot, pdb, mesh, ncbigene, hgnc,
+    go and others are the same in both; some databases have no TogoID key.
 
     Args:
         source: Source TogoID dataset key (e.g., 'ncbigene', 'uniprot',

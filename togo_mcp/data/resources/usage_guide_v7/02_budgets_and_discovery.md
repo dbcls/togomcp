@@ -110,6 +110,10 @@ fetch reference file `endpoints.md`: federation works only from a few verified c
 
 Late TogoID use (>50% into the sequence) correlates with worse scores.
 
+**Joining two databases? First try `get_MIE_file(database="chembl", join_with="uniprot")`.** It
+returns a short verified recipe: route, SPARQL and what the join loses. Recipes: `chembl`+`uniprot`,
+`chembl`+`mesh`, `pdb`+`uniprot`; for each, direct SPARQL beats TogoID.
+
 ```
 0. togoid_identifyId(ids)          bare accession → dataset key — DON'T GUESS
 1. togoid_getAllRelation()         discover available routes — call EARLY
@@ -123,9 +127,10 @@ ID format with `togoid_getDataset(src)`.
 
 **Never invent a dataset key**; it fails every call. `ncbi_protein` is `insdc_cds`
 (INSDC protein, `AEK21611`), `entrez_gene` is `ncbigene`, `uniprotkb` is `uniprot`.
-Six `database=` names are NOT TogoID keys: `pubchem` (CID: `pubchem_compound`), `chembl`
+Ten `database=` names are NOT TogoID keys: `pubchem` (CID: `pubchem_compound`), `chembl`
 (`chembl_compound`/`chembl_target`), `reactome`, `ensembl`, `oma`, `mbgd` (`_pathway`,
-`_gene`, `_protein` forms). For a bare accession, `togoid_identifyId` returns candidate
+`_gene`, `_protein` forms), `glycosmos` (`glytoucan`), `brenda` (`ec`), `ddbj` (`insdc`,
+`insdc_cds`), `ontology` (`uberon`, `cl`, `hp_phenotype`, …). For a bare accession, `togoid_identifyId` returns candidate
 keys most-specific-first (`category=` narrows); if the shape fits many datasets,
 `verify=True` marks which hold the ID (slow; ≤10 IDs per call).
 
@@ -134,5 +139,7 @@ conversion traverses both. A result tagged `registered_direction: target-source`
 converts in the direction you asked for. When NO direct pair exists, the error from
 `getRelation`/`countId`/`convertId` lists multi-hop routes that work — use one as `route=`.
 A route flagged `via taxonomy`/`go`/a pathway links a whole group, not equivalent IDs.
+If `getRelation` lists several relations, conversion uses only the first:
+`chembl_target → uniprot` drops families and complexes silently (use ChEMBL SPARQL).
 
 Skip when: both DBs share an endpoint, or `ncbi_esearch` already cross-references the IDs.

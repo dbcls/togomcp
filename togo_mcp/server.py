@@ -52,6 +52,9 @@ CWD = Path(os.getenv("TOGOMCP_DIR", str(_PACKAGE_DATA_DIR)))
 # TOGOMCP_DIR. Unset → the bundled data/mie directory, so default behavior is
 # unchanged.
 MIE_DIR = os.getenv("TOGOMCP_MIE_DIR", str(CWD.joinpath("mie")))
+# Verified recipes for joining two databases, one `<a>--<b>.yaml` per pair (names in
+# alphabetical order), served by get_MIE_file(database=..., join_with=...).
+JOINS_DIR = str(CWD.joinpath("joins"))
 # Directory of usage-guide part files, split by change-cadence and assembled
 # (sorted top-level *.md, joined by the section separator) at serve time into the
 # CORE guide. Its `references/` subdirectory holds the on-demand sections, served

@@ -37,7 +37,8 @@ endpoint: https://rdfportal.org/sib/sparql
 base_uri: http://purl.uniprot.org/
 # SIB co-hosts UniProt + Rhea + OMA + MeSH + Bgee in the default-graph union: the source of BOTH the
 # count-inflation traps (gotcha `union_inflation`/`taxon_multiplication`) AND the direct cross-DB joins
-# (examples `xdb_*`) — no TogoID bridge needed for those four. PDB/ChEMBL/Ensembl still bridge via TogoID.
+# (examples `xdb_*`) — no TogoID bridge needed for those four.
+# PDB, ChEMBL and Ensembl are on other endpoints, but UniProt carries their IRIs (example xref_other_endpoints).
 graphs:
   primary: http://sparql.uniprot.org/uniprot
   # All sparql.uniprot.org/* — UniProt-owned. `obsolete` matters most: it holds the 14,454 DELETED
@@ -688,6 +689,29 @@ examples:
     verified: {min_rows: 15, date: "2026-07-29", first_rows: "uterine cervix, nose, islet of Langerhans, pituitary gland"}
     teaches: "Bgee has no direct UniProt IRI: take rdfs:seeAlso purl.uniprot.org/bgee/<ENSG> (94.1% of human reviewed), then BIND-transform to omabrowser.org/ontology/oma#GENE_<ENSG> to reach the bgee graph."
 
+  - id: xref_other_endpoints
+    intent: get the ChEMBL target and Ensembl gene IRIs of a protein, to query those databases next
+    question: "Which ChEMBL targets and Ensembl genes do P10253, P14867 and P18507 map to?"
+    complexity: basic
+    sparql: |
+      PREFIX up: <http://purl.uniprot.org/core/>
+      PREFIX uniprot: <http://purl.uniprot.org/uniprot/>
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      SELECT DISTINCT ?protein ?chemblTarget ?ensemblGene
+      FROM <http://sparql.uniprot.org/uniprot>
+      WHERE {
+        VALUES ?protein { uniprot:P10253 uniprot:P14867 uniprot:P18507 }
+        OPTIONAL { ?protein rdfs:seeAlso ?chemblTarget .
+                   ?chemblTarget up:database <http://purl.uniprot.org/database/ChEMBL> }
+        OPTIONAL { ?protein rdfs:seeAlso/up:transcribedFrom ?versioned }
+        BIND(IRI(REPLACE(STR(?versioned), "[.][0-9]+$", "")) AS ?ensemblGene)   # drop ".16"
+      }
+      ORDER BY ?protein ?chemblTarget ?ensemblGene
+    verified: {row_count: 19, has_values: [CHEMBL2608, CHEMBL1962, CHEMBL2094120, ENSG00000171298], date: "2026-12-28", note: "P10253 2 rows (2 genes), P14867 1, P18507 16 (16 complexes)"}
+    teaches: "rdfs:seeAlso already holds the IRIs the other databases use, so no TogoID call is needed: rdf.ebi.ac.uk/resource/chembl/target/CHEMBLnnn and rdf.wwpdb.org/pdb/XXXX (up:database .../PDB) work unchanged on the ebi and pdb endpoints. Ensembl IRIs are versioned here and must lose the version. One protein can map to several Ensembl genes (P10253: 2)."
+    traps_avoided:
+      - "The ChEMBL xref lists a family or complex target ONLY for a protein with no single-protein target (986 of 987 such pairs, 2026-12-28). P14867 shows CHEMBL1962 alone although it is a subunit of 9 ChEMBL protein complexes. For ALL targets containing a protein, query ChEMBL (its example target_proteins). TogoID `uniprot,chembl_target` has the same gap."
+
 # ── schema_delta: ONLY non-obvious predicates/idioms no example above already demonstrates.
 #    If a predicate appears in an example, it is NOT repeated here. ──
 schema_delta:
@@ -706,13 +730,15 @@ id_join_map:
     oma:  "reverse: OMA ?e lscr:xrefSwissProt uniprot:ACC (460,199 triples); ?e also carries Ensembl-protein + RefSeq xrefs (see example xdb_oma)"
     bgee: "rdfs:seeAlso purl.uniprot.org/bgee/<ENSG> (94.1% of human reviewed) + IRI transform to the bgee graph (see example xdb_bgee)"
   xref_via_seeAlso:               # rdfs:seeAlso, prefix-filtered; coverage of reviewed proteins
-    pdb: "rdf.wwpdb.org ~13-15%"
-    alphafold: "alphafolddb >98%"
-    embl: "~95%"
-    refseq: "~80%"
-    hgnc: "100% of human"
-    interpro: ">98%"
+    pdb: "rdf.wwpdb.org/pdb/ID, 6.8% (same IRI as the pdb database)"
+    chembl: "rdf.ebi.ac.uk/resource/chembl/target/ID, 1.8% (same IRI as chembl; example xref_other_endpoints)"
+    ensembl: "rdf.ebi.ac.uk/resource/ensembl.transcript/ENST.version, 9.0% (example xref_other_endpoints)"
+    alphafold: "alphafolddb 95.9%"
+    embl: "97.7%"
+    refseq: "77.3%"
+    hgnc: "99.1% of human"
+    interpro: "96.9% of human"
     dbsnp: "purl.uniprot.org/dbsnp/rs... (~66% of natural variants)"
     omim: "purl.uniprot.org/mim/..."
-  bridged_via_togoid:             # NOT co-hosted — use togoid_convertId
-    - "PDB, ChEMBL, Ensembl accession bridging still routes through TogoID."
+  bridged_via_togoid:             # only where UniProt carries no xref
+    - "PDB, ChEMBL and Ensembl do NOT need TogoID: take the IRI from rdfs:seeAlso. TogoID helps when you hold only a long ID list and need no other UniProt data."

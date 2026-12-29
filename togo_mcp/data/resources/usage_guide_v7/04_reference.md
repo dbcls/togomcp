@@ -26,7 +26,7 @@ bounded question.
 | File | Fetch when |
 |---|---|
 | `database-catalog.md` | Catalog lines above do not separate your 2–3 candidate databases (full descriptions + all keywords). |
-| `co-tenancy.md` | A count looks inflated, a join returns 0 unexpectedly, or pinned ≠ unpinned (worked examples + probe queries for traps 1–11). |
+| `co-tenancy.md` | A count looks inflated, a join returns 0 unexpectedly, or pinned ≠ unpinned (worked examples + probe queries for traps 1–14). |
 | `endpoints.md` | Writing a `SERVICE` federation query; an HTTP 403 / HTML reply; planning around graph multiplicity. |
 | `troubleshooting.md` | The table above does not cover your failure; also lists known-hard query patterns with fallbacks. |
 | `bulk-mode.md` | GATE 0a routed you to bulk/heavy retrieval. |

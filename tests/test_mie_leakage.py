@@ -46,7 +46,8 @@ def _tokens(hits):
 @pytest.mark.skipif(not checker.QUESTIONS_DIR.is_dir(), reason="benchmark/questions not in checkout")
 class TestCorpus:
     def test_no_unwaived_leak_and_no_stale_waiver(self) -> None:
-        questions, mies = checker.load_corpus(checker.MIE_DIR, checker.QUESTIONS_DIR)
+        questions, mies = checker.load_corpus(checker.MIE_DIR, checker.QUESTIONS_DIR,
+                                              joins_dir=checker.JOINS_DIR)
         canonical, waivers, malformed = checker.load_waivers(checker.WAIVERS_FILE)
         unwaived, stale = checker.apply_waivers(checker.find_hits(questions, mies), canonical, waivers)
         assert not malformed, malformed
@@ -57,7 +58,8 @@ class TestCorpus:
 
     def test_every_question_database_has_an_mie(self) -> None:
         # A question naming a database with no MIE would be silently skipped by the scan.
-        questions, mies = checker.load_corpus(checker.MIE_DIR, checker.QUESTIONS_DIR)
+        questions, mies = checker.load_corpus(checker.MIE_DIR, checker.QUESTIONS_DIR,
+                                              joins_dir=checker.JOINS_DIR)
         missing = {(q["id"], db) for q in questions
                    for db in q.get("togomcp_databases_used") or [] if db not in mies}
         assert not missing, sorted(missing)

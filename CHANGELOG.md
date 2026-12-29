@@ -13,6 +13,53 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+## [2.41.0] - 2026-12-29
+<!-- whatsnew: 2026-12-29 | <code>get_MIE_file</code> can now explain how to join two databases: add <code>join_with</code> to get a tested route, the queries, and what the join loses. Three pairs to start: ChEMBL–UniProt, ChEMBL–MeSH and PDB–UniProt. -->
+
+MINOR: `get_MIE_file` gains an optional parameter, `join_with`, and `run_sparql` cuts results over 10 MB. Existing calls
+still work.
+
+### Fixed
+- **`run_sparql` no longer returns results of any size.** A query for two PDB entries came back as 1,000,000 rows
+  (162 MB) and ended the client's session. Over 10 MB, only the first rows (at most 100) are now returned, with the
+  total. Between 1 and 10 MB the result is still complete. Both start with `#` lines naming the two causes seen, which
+  the endpoint does not report: an accidental Cartesian product (18 of the 39 logged results over 1 MB joined UniProt
+  annotations to all 6,959 diseases), and a `VALUES` block that Virtuoso ignored. No legitimate export in the log was
+  over 10 MB.
+- **`togoid_convertId` and `togoid_getRelation` now say that only the first relation of a pair is used.** Five TogoID
+  pairs carry more than one. `chembl_target,uniprot` returns single-protein targets only; the other 2,156 targets with
+  UniProt proteins (families, complexes, protein-protein interactions and five more types) gave an empty result that
+  read as "no such protein". Behaviour is unchanged; the descriptions, the guide and the `chembl` MIE now name the gap
+  and the SPARQL route that covers every type.
+- **`uniprot` MIE: PDB, ChEMBL and Ensembl do not need TogoID.** The file said they did. UniProt carries the IRIs of
+  all three, and the ChEMBL and PDB ones work unchanged on those endpoints. A new example, `xref_other_endpoints`,
+  shows it, with its limit: a family or complex target is listed only for a protein that has no single-protein target.
+  Six coverage figures were wrong too (PDB is 6.8% of reviewed entries, not 13-15%).
+- **`chembl` MIE: Ensembl can be joined directly** through the UniProt IRI, without TogoID. The header counts are
+  re-measured after a ChEMBL reload.
+- **`pdb` MIE: the UniProt example missed structures.** It searched only `struct_ref`, which keeps the accession as
+  deposited, so entries filed under a since-replaced accession were lost without an error (13 of 215 for human
+  lysozyme). `uniprot_structures` now also searches the SIFTS links and returns exactly the entries UniProt lists. The
+  file says which link can be out of date, and no longer suggests TogoID for PDB to UniProt. The note on engineered
+  mutations now warns that 13% of them are stored in another letter case, which an exact match drops.
+- **Four more database names that are not TogoID keys** (`glycosmos`, `brenda`, `ddbj`, `ontology`) are listed in the
+  tool descriptions and the guide, and three of them now get a suggestion in the error (`ddbj` already did).
+
+### Added
+- **`get_MIE_file` takes `join_with`, a second database, and returns a short verified recipe for joining the two**: the
+  route, runnable SPARQL and what the join loses without an error. Three pairs to start: `chembl`+`uniprot`,
+  `chembl`+`mesh` and `pdb`+`uniprot`; any other pair gets a note saying there is no recipe. Calls without `join_with`
+  are unchanged. Measuring the three pairs changed the advice for each: ChEMBL and MeSH join in one query, because
+  ChEMBL's endpoint also hosts MeSH; and PDB's own `struct_ref` links, which TogoID `pdb,uniprot` returns too, keep the
+  accession as deposited, so 7.6% of the sampled pairs point to accessions UniProt no longer has.
+- Recipes are checked like MIE examples: `scripts/check_mie_examples.py --joins`, the benchmark leakage check, and the
+  weekly drift workflow.
+- `chembl` MIE example `target_proteins`: targets of every type mapped to their UniProt proteins.
+- Guide, trap 14: do not join on a variable that only an `OPTIONAL` may bind. It gives a Cartesian product without an
+  error on any database (2 rows became 12,987 in ChEMBL).
+- Guide: why the 15-item `VALUES` advice exists (copying errors, not the endpoint, which took 1,000 IRIs and refused
+  2,000), and measured limits of `SERVICE` calls from `ebi` to `sib`.
+
 ## [2.40.0] - 2026-12-28
 
 MINOR: `run_sparql` gains a note on some results. No tool, parameter or return shape changed.
@@ -4504,7 +4551,8 @@ their own file. No tool-surface change; the served MIE/guide content is correcte
 _MIE database onboarding and revisions land continuously and are summarised per
 release above; see git history for the full detail._
 
-[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.40.0...HEAD
+[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.41.0...HEAD
+[2.41.0]: https://github.com/dbcls/togomcp/compare/v2.40.0...v2.41.0
 [2.40.0]: https://github.com/dbcls/togomcp/compare/v2.39.0...v2.40.0
 [2.39.0]: https://github.com/dbcls/togomcp/compare/v2.38.1...v2.39.0
 [2.38.1]: https://github.com/dbcls/togomcp/compare/v2.38.0...v2.38.1

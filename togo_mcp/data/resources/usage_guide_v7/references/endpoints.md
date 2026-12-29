@@ -38,9 +38,17 @@ from it returning HTTP 502 after ~60 s. `marpolbase` refuses `SERVICE` by permis
 (verified 2026-09-18: HTTP 500, `SQ070:SECURITY: Must have select privileges on view
 DB.DBA.SPARQL_SINV_2`, in 0.1 s) — a deterministic refusal, not an outage, so its
 cross-DB work is always two separate calls. Do not carry one lipid DB's answer over to the
-other. Copy the MIE's `cross_db` example rather than writing one; each carries its own
+other. RDF Portal's `ebi` → UniProt on `sib` also works, for small sets only (measured
+2026-12-28, one binding per row: 5 took 0.8 s, 50 took 5–7 s, 300 took 37 s); `sib` →
+`primary` failed with SP031 as tried. Copy the MIE's `cross_db` example rather than writing one; each carries its own
 limits (bind the join key locally first, cap the bindings before crossing). Other RDF
 Portal endpoints have not been verified as callers — do not assume it works there.
+
+**How large a `VALUES` block can be.** The guide's ≤15 items is about you, not the
+endpoint: IRIs written out by hand get dropped or altered. RDF Portal itself accepted
+1,000 UniProt IRIs in about 1 s (`sib` and `ebi`, 2026-12-28) and rejected 2,000 with
+**HTTP 413** (request too large, about 110 KB URL-encoded). Beyond 15, build the query in
+a script or use a subquery instead of copying IDs, and split at about 1,000.
 
 **Endpoints outside RDF Portal carry their own infrastructure, and it can reject valid
 SPARQL before the engine ever sees it.** Verified 2026-09-16: a Cloudflare WAF rejects `substr(`,

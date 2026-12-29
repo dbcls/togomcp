@@ -53,7 +53,8 @@ cross-DB → `ncbi_esummary` for detail → one concise paragraph. Each fact onc
   `examples` entry to adapt; ground with a search tool first.
 - **While writing:** copy PREFIXes from the example you are adapting; **pin every
   graph** (see CO-TENANCY);
-  `LIMIT 10` first; `VALUES` for batch lookups (≤15 items); one broad `GROUP BY` over
+  `LIMIT 10` first; `VALUES` for batch lookups (≤15 items when you write
+  them out: copying errors are the limit, not the endpoint); one broad `GROUP BY` over
   many narrow queries.
 - **On failure:** max 2 consecutive. At #3: pivot to search, `ncbi_esearch`, TogoID, or
   partial synthesis.
@@ -107,3 +108,7 @@ returns 0 unexpectedly, or pinned ≠ unpinned.
     graph keys each side by TogoID's canonical form, often not the source database's own
     IRI, so the join returns 0 and reads as "no data". Probe one row of the relation
     graph for both IRI forms before joining.
+14. **Never join on a variable that only an `OPTIONAL` may bind.** After
+    `OPTIONAL { ?a :p ?x }`, a second `OPTIONAL { ?x rdfs:label ?l }` gives every row
+    without `?x` *all* the labels: a Cartesian product, with no error. Put both patterns in
+    one block: `OPTIONAL { ?a :p ?x . ?x rdfs:label ?l }`. (12 and 13 are in the reference file.)
