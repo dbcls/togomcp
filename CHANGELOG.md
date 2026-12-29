@@ -13,6 +13,13 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+### Fixed
+- **The weekly MIE drift sweep finishes again, and says so when it does not.** With RIKEN BRC's host down, each query to it
+  waited out its full timeout, and the sweeps of 2026-12-21 and -28 were cancelled at GitHub's six-hour limit without a
+  report. A host that refuses two connections is now skipped, each checker runs once instead of twice, and a checker that
+  is stopped or crashes is reported in the issue. `check_mie_gotchas.py` also no longer counts a failed connection as proof
+  that a query times out.
+
 ### Added
 - A specification for join recipes, `togo_mcp/data/docs/join_recipe_spec.md`: the keys, how to measure what a join loses,
   and which pairs deserve a recipe. No recipe or tool changes.

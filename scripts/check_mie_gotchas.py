@@ -65,6 +65,7 @@ import argparse
 import csv
 import json
 import re
+import socket
 import sys
 import time
 import urllib.error
@@ -216,8 +217,26 @@ class Outcome:
     def failed(self):
         return self.query_error or self.net_fail
 
+# Hosts that refused a connection in this run: {netloc: reason}. Each further query to one would
+# wait out the full timeout. In 2026-12 a dead host (58 queries) cost the weekly sweep over four
+# hours, and it was cancelled at GitHub's six-hour limit two weeks in a row, reporting nothing.
+_UNREACHABLE = {}
+_PROBE_TIMEOUT_S = 15
+
+
+def _mark_if_unreachable(endpoint, reason):
+    """After a failed connection, try once more; if that fails too, skip the host from now on."""
+    url = urllib.parse.urlsplit(endpoint)
+    port = url.port or (443 if url.scheme == "https" else 80)
+    try:
+        socket.create_connection((url.hostname, port), timeout=_PROBE_TIMEOUT_S).close()
+    except OSError:
+        _UNREACHABLE[url.netloc] = str(reason)
+
 
 def run(endpoint, query, timeout):
+    if down := _UNREACHABLE.get(urllib.parse.urlsplit(endpoint).netloc):
+        return Outcome(detail=f"net: skipped, host unreachable ({down})", net_fail=True)
     data = urllib.parse.urlencode({"query": query}).encode()
     req = urllib.request.Request(
         endpoint, data=data,
@@ -238,14 +257,16 @@ def run(endpoint, query, timeout):
         if _is_query_error(e.code, body):
             return Outcome(detail=f"HTTP {e.code}: {detail}", query_error=True, elapsed=el)
         return Outcome(detail=f"net HTTP {e.code}: {detail}", net_fail=True, elapsed=el)
-    except (urllib.error.URLError, TimeoutError) as e:
-        el = time.time() - t0
-        reason = getattr(e, "reason", e)
-        # A read timeout is the endpoint declining to finish — that IS the claim a
+    except urllib.error.URLError as e:
+        # Never connected, so nothing was asked. This holds for "timed out" too: counting it
+        # as a query timeout let a dead host confirm every "this times out" claim.
+        _mark_if_unreachable(endpoint, e.reason)
+        return Outcome(detail=f"net: {e.reason}", net_fail=True, elapsed=time.time() - t0)
+    except TimeoutError:
+        # Connected, then no answer: the endpoint declining to finish — that IS the claim a
         # `kind: error` timeout gotcha makes, so it counts as a query-side failure.
-        if isinstance(e, TimeoutError) or "timed out" in str(reason).lower():
-            return Outcome(detail=f"timed out after {el:.0f}s", query_error=True, elapsed=el)
-        return Outcome(detail=f"net: {reason}", net_fail=True, elapsed=el)
+        el = time.time() - t0
+        return Outcome(detail=f"timed out after {el:.0f}s", query_error=True, elapsed=el)
     except json.JSONDecodeError:
         return Outcome(detail="non-JSON response", net_fail=True, elapsed=time.time() - t0)
     except Exception as e:  # noqa: BLE001
