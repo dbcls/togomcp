@@ -529,6 +529,17 @@ Three disciplines when writing the check:
 
 **5f. Verify `id_join_map` and `entity_counts`.** Mint each xref IRI form by DESCRIBEing a real entity and reading the actual object value (do not trust documentation); if two forms exist, name which is the join key. Every `entity_counts` value is `COUNT(DISTINCT)` + graph-pinned, re-run this pass, with its `date:`. A coverage percentage must equal `(subset count)/(class count)` to within rounding — document ~65.9%, not a loose "~70%".
 
+**5f-2. Check the join recipes that name this DB.** A recipe (`togo_mcp/data/joins/<a>--<b>.yaml`, served by `get_MIE_file(join_with=...)`) describes the same join as `id_join_map`, so a change to one can leave the other wrong.
+
+```bash
+ls togo_mcp/data/joins | grep -w <db>                              # no output → no recipe, skip to the last paragraph
+uv run python scripts/check_mie_examples.py --joins <db>           # must be clean, like 5b
+```
+
+Then read each recipe against the file you just wrote: the two must recommend the same route and the same IRI form. The checker does not see the figures in `drops`, `meaning` and `other_routes`; if this pass found changed data on the join (new counts, a renamed graph, a new link predicate), measure them again as `togo_mcp/data/docs/join_recipe_spec.md` says and update the recipe's `date:`. **If you are a delegated worker (`mie-builder`), do not edit a recipe — report what is out of date.** A recipe belongs to two databases, and another worker may be editing the other one's side.
+
+If Phase 2 found a join whose obvious route loses rows without an error, and the pair has no recipe, name it in the report as a candidate. Do not write the recipe as part of this pass; the spec's §5 says which pairs deserve one.
+
 **5g. Verify every search-wrapper claim.** Rule 2 covers tool-behavior claims, not just SPARQL. For each assertion the file makes about a `search_*` / `ncbi_esearch` / `OLS4:searchClasses` tool (scan `teaches`/`traps_avoided`/`id_join_map`), call the tool exactly as the claim implies and confirm the result. "Tool X maps term T to ID I" passes ONLY if the tool returns I *usably*: at the top, or within a limit a caller would plausibly use — not at rank 5 behind unrelated hits, and present at the limit the claim states. If the tool doesn't satisfy the claim, rewrite it to what the tool actually does (with the rank/limit caveat) or drop it. (Real regression: the ChEMBL MIE claimed `search_chembl_target("EGFR") → CHEMBL203`; the tool returned CHEMBL203 at rank 5, and not at all at `limit=3`.)
 
 **5h. No test leakage (spec §4.6).** Run `uv run python scripts/check_mie_leakage.py <db>` — it matches every example against each benchmark question that uses **this DB** (keyword name and KW id, answer heads and IDs) and must exit 0; CI gates on it. If a subject collides, swap it for a neutral member of the same class and re-verify it live. Waive (in `scripts/mie_leakage_waivers.yaml`, with a reason) only generic vocabulary the question does not score on — "Chromosome" in mco, not the gold gene. Read its number NOTES too: an example's `verified:` figure equal to a question's integer answer is not gated but may be the q066 leak (a first-step count). Canonical non-benchmark subjects (ATP, TP53, BRCA1) are fine.
@@ -581,6 +592,8 @@ Only after Phases 1–5 (and the regeneration above) are complete, report to the
     every falsifiable claim carries a check: and check_mie_gotchas.py <db> is clean (0 drift, 0 malformed);
     every timeout/"unrunnable" claim re-measured this pass and written as kind: error (5e-2)
   - id_join_map/entity_counts verified: xref IRI forms confirmed by DESCRIBE, counts COUNT(DISTINCT)+pinned+dated
+  - join recipes naming this DB: check_mie_examples.py --joins <db> clean, route and IRI form agree with id_join_map (5f-2)
+    — or "no recipe"; out-of-date figures and new candidate pairs: [list or none]
   - search-wrapper claims verified: every search_*/ncbi/OLS4 tool-behavior claim run through
     the tool and confirmed to return the stated result usably (5g) — or "no tool-behavior claims"
   - no test leakage: no example subject collides with benchmark/questions/*.yaml for this DB (5h)
@@ -613,6 +626,7 @@ A complete v3 MIE file satisfies:
 - `references/enumeration_audit.md` — the per-DB §4.4 enumeration-route table (all 36 DBs, Tier A/B/C/OK). **Read this DB's row before Phase 3/5** — it says whether the file must add a new `enum_*` example or keep an existing route+caveat together.
 - `scripts/check_mie_gotchas.py` — executes the `check:` on every falsifiable `global_gotchas`/`traps_avoided` claim and warns about claims that carry none (`--coverage-only`). The prose counterpart of `check_mie_examples.py`.
 - `togo_mcp/data/docs/MIE_v3_spec.md` — **the authorable contract.** Read it; it wins over this skill on any disagreement. §3.6 defines the `check:` block.
+- `togo_mcp/data/docs/join_recipe_spec.md` — the format of a join recipe and how to measure `drops`. A recipe is not an MIE file; this skill only checks the ones that name the DB (5f-2).
 - `togo_mcp/data/mie/uniprot.yaml` — the worked v3 reference.
 
 ## One more thing about text search
