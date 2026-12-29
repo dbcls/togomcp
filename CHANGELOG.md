@@ -13,6 +13,10 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+## [2.41.1] - 2026-12-30
+
+PATCH: corrected MIE files, and a weekly check that finishes. No tool changes.
+
 ### Fixed
 - **The weekly MIE drift sweep finishes again, and says so when it does not.** With RIKEN BRC's host down, each query to it
   waited out its full timeout, and the sweeps of 2026-12-21 and -28 were cancelled at GitHub's six-hour limit without a
@@ -4573,7 +4577,8 @@ their own file. No tool-surface change; the served MIE/guide content is correcte
 _MIE database onboarding and revisions land continuously and are summarised per
 release above; see git history for the full detail._
 
-[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.41.0...HEAD
+[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.41.1...HEAD
+[2.41.1]: https://github.com/dbcls/togomcp/compare/v2.41.0...v2.41.1
 [2.41.0]: https://github.com/dbcls/togomcp/compare/v2.40.0...v2.41.0
 [2.40.0]: https://github.com/dbcls/togomcp/compare/v2.39.0...v2.40.0
 [2.39.0]: https://github.com/dbcls/togomcp/compare/v2.38.1...v2.39.0
