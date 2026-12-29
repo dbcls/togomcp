@@ -14,6 +14,9 @@ RECIPES = sorted(Path(JOINS_DIR).glob("*.yaml"))
 GUIDE = CWD / "resources" / "usage_guide_v7" / "02_budgets_and_discovery.md"
 # The point of a recipe is to be much shorter than two MIE files.
 MAX_CHARS = 3_000
+SPEC = CWD / "docs" / "join_recipe_spec.md"
+REQUIRED = {"join", "date", "meaning", "route", "drops", "examples"}
+OPTIONAL = {"transform", "other_routes"}
 
 
 def _get(**kwargs) -> str:
@@ -25,6 +28,13 @@ def test_there_are_recipes():
     assert RECIPES
 
 
+def test_spec_lists_the_same_keys_and_limit():
+    text = SPEC.read_text(encoding="utf-8")
+    rows = dict(re.findall(r"^\| `(\w+)` \| (yes|no) \|", text, re.M))
+    assert rows == {k: "yes" for k in REQUIRED} | {k: "no" for k in OPTIONAL}
+    assert f"at most {MAX_CHARS:,} characters" in text
+
+
 @pytest.mark.parametrize("path", RECIPES, ids=lambda p: p.stem)
 def test_recipe_is_well_formed(path):
     a, b = path.stem.split("--")
@@ -32,8 +42,9 @@ def test_recipe_is_well_formed(path):
     assert {a, b} <= set(SPARQL_ENDPOINT)
     doc = yaml.safe_load(path.read_text(encoding="utf-8"))
     assert doc["join"] == [a, b]
-    for key in ("date", "meaning", "route", "drops", "examples"):
+    for key in REQUIRED:
         assert doc.get(key), f"{key} is required"
+    assert set(doc) <= REQUIRED | OPTIONAL, "see togo_mcp/data/docs/join_recipe_spec.md"
     # YAML turns an unquoted "x: y" list item into a mapping, which reads as garbage.
     for key in ("drops", "other_routes"):
         assert all(isinstance(item, str) for item in doc.get(key, [])), key

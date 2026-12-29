@@ -141,6 +141,9 @@ The `xrefs` bucket is mechanism-agnostic — name each entry after however the D
 out (rdfs:seeAlso by IRI prefix, a `hasLink`/accession string, an ID that needs a transform). A
 DB whose joins are all intra-endpoint may have no `bridged_via_togoid` at all (both are optional).
 
+A pair whose obvious route loses rows without an error can have its own join recipe, in a separate file and format:
+[join_recipe_spec.md](join_recipe_spec.md).
+
 ### 3.6 `check:` (required on any falsifiable claim) — the machine-testable half of a gotcha
 A `global_gotchas` entry's `say`, and each `traps_avoided` line, may assert something the endpoint
 can settle: a count, a multiplier, "this returns 0 rows", "this is not here", "this does not run".

@@ -13,6 +13,10 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+### Added
+- A specification for join recipes, `togo_mcp/data/docs/join_recipe_spec.md`: the keys, how to measure what a join loses,
+  and which pairs deserve a recipe. No recipe or tool changes.
+
 ## [2.41.0] - 2026-12-29
 <!-- whatsnew: 2026-12-29 | <code>get_MIE_file</code> can now explain how to join two databases: add <code>join_with</code> to get a tested route, the queries, and what the join loses. Three pairs to start: ChEMBL–UniProt, ChEMBL–MeSH and PDB–UniProt. -->
 
