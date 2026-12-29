@@ -42,7 +42,10 @@ graphs:
     microbedbjp: >
       JOIN + TRAP. The "taxonomy hub": (a) JOIN — holds MEO habitat labels reached from NBRC isolation-source
       nodes (example xdb_meo). (b) TRAP — it RE-DECLARES the same identifiers.org/taxonomy/N IRIs NBRC points
-      at, at an OLDER nomenclature vintage, so an UNPINNED taxon-name leg doubles (gotcha taxon_name_pin).
+      at, at an OLDER nomenclature vintage (gotcha taxon_name_pin).
+    mbgd: >
+      TRAP. rdfportal.org/dataset/mbgd re-declares (since after 2026-11-10) the same taxonomy IRIs with near-current
+      names; with microbedbjp it makes an UNPINNED taxon-name leg about ×2.9 (gotcha taxon_name_pin).
     ontology/taxonomy: >
       JOIN. NCBI Taxonomy scientificName / rank / lineage on the same identifiers.org/taxonomy/N IRIs NBRC
       links via mccv:MCCV_000065 — a direct GRAPH join (example xdb_taxon_name). PIN this graph for the name leg.
@@ -96,11 +99,18 @@ global_gotchas:                    # the few that bite ANY query on this DB — 
   - id: taxon_name_pin
     say: >
       Pinning the NBRC graph is NOT enough for the TAXON NAME leg. mccv:MCCV_000065 lands on
-      identifiers.org/taxonomy/N, which co-hosted microbedbjp re-declares at an OLDER vintage — so an UNPINNED
-      `?taxon taxo:scientificName ?name` doubles (Algae slice live 2026-07-22: unpinned 427 rows / 260 strains
-      → pinned 260/260; whole-DB ×1.94). FIX = wrap the name leg in GRAPH <http://rdfportal.org/ontology/taxonomy>.
-      Caveat: the pin drops ~11 strains whose ONLY scientificName lives in microbedbjp — pin for a correct NAME,
+      identifiers.org/taxonomy/N, which co-hosted microbedbjp (an OLDER vintage) and mbgd re-declare — so an
+      UNPINNED `?taxon taxo:scientificName ?name` returns 64,239 rows for 21,834 (×2.94). FIX = wrap the name leg in GRAPH <http://rdfportal.org/ontology/taxonomy>.
+      Caveat: the pin drops 32 strains whose scientificName is in microbedbjp but not in ontology/taxonomy — pin for a correct NAME,
       add an OPTIONAL microbedbjp fallback only if completeness matters.
+    check:
+      kind: ratio
+      date: "2026-12-29"
+      unpinned: |
+        SELECT (COUNT(*) AS ?n) WHERE { GRAPH <http://purl.jp/bio/103/nite/culture/> { ?s a <http://purl.jp/bio/10/brso/BiologicalResource> ; <http://purl.jp/bio/10/mccv#MCCV_000065> ?t } ?t <http://ddbj.nig.ac.jp/ontologies/taxonomy/scientificName> ?x }
+      pinned: |
+        SELECT (COUNT(*) AS ?n) WHERE { GRAPH <http://purl.jp/bio/103/nite/culture/> { ?s a <http://purl.jp/bio/10/brso/BiologicalResource> ; <http://purl.jp/bio/10/mccv#MCCV_000065> ?t } GRAPH <http://rdfportal.org/ontology/taxonomy> { ?t <http://ddbj.nig.ac.jp/ontologies/taxonomy/scientificName> ?x } }
+      expect: {ratio: 2.94, tolerance: 0.05}
 
 # ── examples: verified, executable atoms. Hub = brso:BiologicalResource strain (IRI .../cultures/<8-digit>);
 #    blank-node satellites off it: cultivation temperature (sio:SIO_000216), sample (mccv:MCCV_000028 →
@@ -314,15 +324,15 @@ examples:
           ?strain a brso:BiologicalResource ; mccv:MCCV_000038 mccv:MCCV_000044 ;   # Algae
                   skos:prefLabel ?name ; mccv:MCCV_000065 ?taxon .
         }
-        GRAPH <http://rdfportal.org/ontology/taxonomy> {          # PIN the name leg (else it doubles)
+        GRAPH <http://rdfportal.org/ontology/taxonomy> {          # PIN the name leg (else rows multiply)
           ?taxon taxo:scientificName ?sciName ; taxo:rank ?rank .
         }
       }
       LIMIT 10
-    verified: {min_rows: 10, algae_pinned: "260 rows / 260 strains", date: "2026-07-22", first_row: "Polarella glacialis (rank Species)"}
+    verified: {min_rows: 10, algae_pinned: "260 rows / 260 strains", date: "2026-12-29", first_row: "Polarella glacialis (rank Species)"}
     teaches: "NBRC's mccv:MCCV_000065 IRIs ARE NCBI Taxonomy's IRIs; the co-hosted ontology/taxonomy graph carries taxo:scientificName / taxo:rank / lineage — a direct GRAPH join on the same endpoint, no TogoID."
     traps_avoided:
-      - "PIN the name leg in GRAPH <http://rdfportal.org/ontology/taxonomy>. Unpinned, co-hosted microbedbjp re-declares the same taxon IRIs at an older vintage and the join doubles (Algae live: 427 rows / 260 strains vs pinned 260/260; whole-DB ×1.94) — and 1,211 taxa carry conflicting names, so a GROUP BY ?name splits one clade in two (gotcha taxon_name_pin)."
+      - "PIN the name leg in GRAPH <http://rdfportal.org/ontology/taxonomy>. Unpinned, this query matches 687 rows for 260 algae strains — and 1,250 taxa carry conflicting names in microbedbjp, so a GROUP BY ?name splits one clade in two (gotcha taxon_name_pin)."
 
   - id: xdb_meo
     intent: "cross-DB: NBRC isolation-source MEO habitat IRI → its human label in the co-hosted microbedbjp graph"

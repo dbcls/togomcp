@@ -19,6 +19,17 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
   report. A host that refuses two connections is now skipped, each checker runs once instead of twice, and a checker that
   is stopped or crashes is reported in the issue. `check_mie_gotchas.py` also no longer counts a failed connection as proof
   that a query times out.
+- **Twelve MIE files match the endpoints again** (#342 and what turned up while fixing it): `ensembl`, `mco`, `taxonomy`,
+  `jpostdb`, `lipidmaps`, `lotus`, `fantabio`, `hco`, `idsm`, `jcm`, `nbrc`, `jogo`. Two causes account for most of it:
+  - The MBGD graphs on the `primary` endpoint have grown. They now repeat 3.0M taxonomy IRIs (since after 2026-11-10,
+    and no MIE said so) and hold about 199M FALDO regions, so queries without a `GRAPH` clause inflate more than the files said:
+    a JCM taxonomy join ×8.8 (was ×3.9), an unpinned FALDO region count ×121,000 (was ×45,000).
+  - jPOST was reloaded with 8.3M modifications instead of 12.5M, and TMT and other modifications no longer carry a name.
+    The example that ranks modifications grouped by name, so it would now see 2.7% of them; it groups by Unimod type.
+- Two statements in those files were wrong rather than old: an unpinned jPOST query returns the union of all graphs, not
+  zero rows, and 0.34% of NCBI taxa have a common name, not about 11%.
+- The Ensembl example for MANE transcripts on a chromosome no longer breaks at each release: it had the release number
+  in the chromosome's IRI.
 
 ### Added
 - A specification for join recipes, `togo_mcp/data/docs/join_recipe_spec.md`: the keys, how to measure what a join loses,

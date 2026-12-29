@@ -21,57 +21,76 @@ endpoint: https://rdfportal.org/primary/sparql   # RDF Portal "primary" endpoint
 base_uri: http://rdf.jpostdb.org/
 graphs:
   primary: http://jpost.org/graph/database    # the ONLY graph that declares jpost:Project/Dataset/Peptide/Protein/Modification
-  co_hosted:                       # 2g probe re-run 2026-08-07 (reverse probe, ?p unbound, on 2 jPOST entities + 3 hub IRIs)
+  co_hosted:                       # 2g reverse probe (?p unbound) re-run 2026-12-29 on 2 jPOST entities + 3 hub IRIs
     jpost_own_iris_clean: >
-      PROBED CLEAN — jPOST's OWN entity IRIs (entry/JPST*, entry/PRT*) resolve in http://jpost.org/graph/database
-      and NOWHERE else: all 4 rdf:type, 2 dct:identifier, 229 hasPeptideEvidence triples land in that one graph, and
-      no co-tenant re-types a jPOST class. So a graph-pinned COUNT of Project/Dataset/Protein does NOT inflate.
-    hub_iris_ARE_redeclared: >
-      INFLATION, and it is on the JOIN TARGETS, not on jPOST's own nodes — the moment a query follows a hub IRI
-      OUT of the jPOST graph it enters multi-graph territory. Verified 2026-08-07: this endpoint ALSO hosts ~40
-      rdf.glycosmos.org/* graphs, and <purl.uniprot.org/uniprot/P01116> carries rdfs:label "GTPase KRas" in BOTH
-      glycosmos/glycoprotein AND glycosmos/pathway (x2, plus up:classifiedWith x38 and its own rdf:type there);
-      <identifiers.org/taxonomy/9606> is labelled "Homo sapiens" by BOTH ontology/taxonomy and dataset/microbedbjp
-      (x2, values agree here); obo:DOID_* appears across six togoid relation graphs. MEASURED: reading rdfs:label
-      off the UniProt IRI unpinned returned 212 rows for KRAS's 106 protein entries — exactly x2. jPOST itself puts
-      NO label on the UniProt IRI, so this is pure foreign duplication. FIX: GRAPH-pin the graph you actually mean
-      on the hub leg too, or use SERVICE for UniProt (example xdb_uniprot). COUNT(DISTINCT) masks the row count but
-      not a per-graph value disagreement.
-    uniprot_NOT_here: "UniProt itself is NOT a graph here — it is off-endpoint (gotcha uniprot_off_endpoint). Only foreign RE-DECLARATIONS of its IRIs are present, per hub_iris_ARE_redeclared."
+      PROBED CLEAN: jPOST's OWN entity IRIs (entry/JPST*, entry/PRT*) have triples in http://jpost.org/graph/database
+      and nowhere else, so a count of jpost:Project/Dataset/Protein does not inflate.
+    microbedbjp + mbgd: >
+      INFLATION on the taxonomy hub. rdfportal.org/dataset/microbedbjp and rdfportal.org/dataset/mbgd (since after
+      2026-11-10) re-declare the identifiers.org/taxonomy/N IRIs that jpost:species points at, so an unpinned taxon
+      label triples (gotcha hub_union_inflation).
+    faldo_users: >
+      SCOPE BLEED on generic classes. fantabio, mogplus, jogo, mbgd and others type their own nodes
+      faldo:ExactPosition / faldo:Region, as jPOST does (gotcha graph_pin).
+    uniprot_NOT_here: >
+      UniProt itself is not a graph here (gotcha uniprot_off_endpoint). rdf.glycosmos.org/{pathway,Rhea} and fantabio
+      only re-type some of its IRIs; no graph here gives a UniProt IRI an rdfs:label.
     ontology_graphs: >
       ~30 shared rdfportal.org/ontology/* graphs + mesh + goa co-host here (mondo, taxonomy, go, …). None re-type or
-      overlap a jPOST-minted entity IRI, so they cannot inflate a count of jPOST's OWN entities — but they DO
-      re-declare the shared hub IRIs jPOST points at (see hub_iris_ARE_redeclared). GRAPH-pin one explicitly to use
-      it (e.g. DOID→MONDO label via oboInOwl:hasDbXref in ontology/mondo).
+      overlap a jPOST-minted entity IRI, so they cannot inflate a count of jPOST's OWN entities. GRAPH-pin one
+      explicitly to use it (e.g. DOID→MONDO label via oboInOwl:hasDbXref in ontology/mondo).
     jpost_owl_schema: >
       http://rdf.jpostdb.org/ontology/jpost.owl is jPOST's SCHEMA graph (class/property definitions only, ZERO
       instance data — no entry/* IRI). Not a data copy, cannot inflate; join to it for class labels if needed.
 
-entity_counts:                     # COUNT(DISTINCT), graph-pinned; verified live 2026-08-07
+entity_counts:                     # COUNT(DISTINCT), graph-pinned
   projects:            598         # jpost:Project (JPST ids)
-  datasets:            853         # jpost:Dataset (~1.4 per project; Dataset is the central join hub)
-  samples:             853         # jpost:Sample (1 per Dataset Profile)
-  samples_with_disease: 86         # 86 of 853 samples (10.1%) carry jpost:disease, spanning only 6 distinct DOID values — SPARSE (see enum_disease)
-  distinct_disease_doids: 6        # the whole disease vocabulary in use across the repository
-  modifications_total:  12518574   # jpost:Modification; only 13.5% carry a real name — the label split is on mod_frequency
-  big_tables_note: "Peptide ~3.7M, PSM ~10M, Modification 12.5M — NEVER star-scan these without a structural anchor (a Project/Protein IRI or a typed Unimod term); see gotcha hot_tables."
+  datasets:            857         # jpost:Dataset (~1.4 per project; Dataset is the central join hub)
+  samples:             857         # jpost:Sample (1 per Dataset Profile)
+  samples_with_disease: 104        # 12.1% of samples: 90 with a DOID IRI, 14 with a label-only blank node (see enum_disease)
+  distinct_disease_doids: 6        # DOID IRIs in use across the repository
+  proteins:            1064462     # jpost:Protein (one per dataset and accession)
+  peptides:            3981986     # jpost:Peptide
+  psms:                10764374    # jpost:PeptideSpectrumMatch
+  modifications:       8257577     # jpost:Modification: 8,033,082 Unimod-typed + 224,495 label-only (see mod_frequency)
+  ambiguous_modifications: 144499  # jpost:AmbiguousModification, a SEPARATE class (see mod_by_unimod)
+  date: "2026-12-29"
 
-global_gotchas:                    # the few that bite ANY query on this DB — verified 2026-08-07
-  - id: graph_mandatory
+global_gotchas:                    # the few that bite ANY query on this DB
+  - id: graph_pin
     say: >
-      GRAPH <http://jpost.org/graph/database> is MANDATORY on every triple block. Bare patterns hit the empty
-      Virtuoso default graph on this multi-database endpoint and silently return ZERO rows.
+      Put every triple block in GRAPH <http://jpost.org/graph/database>. An unpinned pattern is matched against ALL
+      graphs of this shared endpoint. jpost: classes give the same count either way, but the generic vocabulary jPOST
+      uses (faldo:, sio:) does not: `?x a faldo:ExactPosition` is 612,062,308 unpinned against jPOST's 25,049,851
+      (×24.4), with no error.
+    check:
+      kind: ratio
+      date: "2026-12-29"
+      unpinned: |
+        SELECT (COUNT(*) AS ?n) WHERE { ?x a <http://biohackathon.org/resource/faldo#ExactPosition> }
+      pinned: |
+        SELECT (COUNT(*) AS ?n) WHERE { GRAPH <http://jpost.org/graph/database> { ?x a <http://biohackathon.org/resource/faldo#ExactPosition> } }
+      expect: {ratio: 24.43, tolerance: 0.05}
   - id: uniprot_off_endpoint
     say: >
       UniProt is on `sib`, not on this primary endpoint. jpost:hasDatabaseSequence points at purl.uniprot.org/uniprot/*
       but that IRI is NOT resident here — a same-endpoint cross-graph join to it returns 0 rows. Use SPARQL SERVICE
       <https://rdfportal.org/sib/sparql> (example xdb_uniprot), or extract the accession and join client-side.
+    check:
+      kind: zero_rows
+      date: "2026-12-29"
+      query: |
+        SELECT ?n WHERE { <http://purl.uniprot.org/uniprot/P02768> <http://purl.uniprot.org/core/recommendedName> ?n } LIMIT 1
   - id: unimod_prefix
     say: >
       Modifications are typed with the UNIMOD term under the `http://www.unimod.org/obo/unimod.obo#` prefix
-      (unimod:UNIMOD_35), NOT the common `http://purl.obolibrary.org/obo/UNIMOD_35` (obo:) form. Verified 2026-08-07:
-      `a unimod:UNIMOD_35` = 699,291 modifications; `a obo:UNIMOD_35` = 0. PSI-MS terms DO use the obo: PURL
-      (obo:MS_*). Mixing the two namespaces returns 0 rows with no error.
+      (unimod:UNIMOD_35), NOT the common `http://purl.obolibrary.org/obo/UNIMOD_35` (obo:) form. PSI-MS
+      terms DO use the obo: PURL (obo:MS_*). Mixing the two namespaces returns 0 rows with no error.
+    check:
+      kind: zero_rows
+      date: "2026-12-29"
+      query: |
+        SELECT ?m WHERE { GRAPH <http://jpost.org/graph/database> { ?m a <http://purl.obolibrary.org/obo/UNIMOD_35> } } LIMIT 1
   - id: bnode_scaffolds
     say: >
       Two things live on BLANK NODES, never directly on the parent: (1) a peptide's AA sequence is at
@@ -86,15 +105,25 @@ global_gotchas:                    # the few that bite ANY query on this DB — 
       SAME query with a nested `{ SELECT ?x WHERE { … } LIMIT 1 }` subquery — never carry a nodeID across calls.
   - id: hub_union_inflation
     say: >
-      Pinning the jPOST graph protects jPOST's own entities but NOT the hub IRIs a query follows OUT of it
-      (UniProt, taxonomy, DOID) — those are re-declared by co-tenants, measured x2, per graphs.co_hosted. SAFE
-      PATTERN: give EVERY leg its own explicit GRAPH block, the hub leg included; joining k re-declared predicates
-      multiplies as the PRODUCT. SELECT DISTINCT only masks the duplication.
+      Pinning the jPOST graph protects jPOST's own entities but NOT the taxonomy IRIs a query follows OUT of it: an
+      unpinned species label returns 2,571 rows for 857 samples (×3), because microbedbjp and mbgd carry copies of the
+      taxonomy. Give EVERY leg its own GRAPH block (<http://rdfportal.org/ontology/taxonomy> for taxon names); joining
+      k re-declared predicates multiplies as the PRODUCT, and SELECT DISTINCT only masks it.
+    check:
+      kind: ratio
+      date: "2026-12-29"
+      unpinned: |
+        PREFIX jpost: <http://rdf.jpostdb.org/ontology/jpost.owl#>
+        SELECT (COUNT(*) AS ?n) WHERE { GRAPH <http://jpost.org/graph/database> { ?s a jpost:Sample ; jpost:species ?t } ?t rdfs:label ?l }
+      pinned: |
+        PREFIX jpost: <http://rdf.jpostdb.org/ontology/jpost.owl#>
+        SELECT (COUNT(*) AS ?n) WHERE { GRAPH <http://jpost.org/graph/database> { ?s a jpost:Sample ; jpost:species ?t } GRAPH <http://rdfportal.org/ontology/taxonomy> { ?t rdfs:label ?l } }
+      expect: {ratio: 3.0, tolerance: 0.05}
   - id: hot_tables
     say: >
-      Peptide/PSM/Modification are 3.7M/10M/12.5M rows. A star pattern or COUNT over them without a structural
-      anchor (a specific Project/Protein IRI, or a typed Unimod/DOID IRI) saturates the endpoint. Always anchor first,
-      always LIMIT exploratory queries.
+      Peptide, PSM and Modification hold 4.0M, 10.8M and 8.3M rows. A single COUNT over one of them finishes, but a
+      survey of every predicate of jpost:Modification did not return within 110 s (2026-12-29). Anchor on a Project or
+      Protein IRI or a Unimod/DOID type before joining, and LIMIT exploratory queries.
 
 # ── examples: verified, executable atoms. Hierarchy: Project → Dataset → {Profile→Sample, Protein, Peptide};
 #    Peptide → PSM → Modification. Dataset is the central join hub (hasProfile/hasProtein/hasPeptide). ──
@@ -114,7 +143,7 @@ examples:
         }
       }
       LIMIT 10
-    verified: {row_count: 1, has_values: ["2023-04-01", "RPXD034320"], date: "2026-08-07", first_row: "'JPST000349-12 Mouse liver and kidney proteome with antibiotics treatment' (2023-04-01) → RPXD034320"}
+    verified: {row_count: 1, has_values: ["2023-04-01", "RPXD034320"], date: "2026-12-29", first_row: "'JPST000349-12 Mouse liver and kidney proteome with antibiotics treatment' (2023-04-01) → RPXD034320"}
     teaches: "A Project IRI is http://rdf.jpostdb.org/entry/JPST<6-digit>; rdfs:seeAlso carries BOTH the jPOSTrepo page and the ProteomeXchange RPXD id — prefix-filter to pick one."
 
   - id: protein_evidence
@@ -130,7 +159,7 @@ examples:
           ?prot jpost:hasDatabaseSequence <http://purl.uniprot.org/uniprot/P01116> .
         }
       }
-    verified: {row_count: 1, has_values: [106, 87], nEntries: 106, nProjects: 87, date: "2026-09-14"}
+    verified: {row_count: 1, has_values: [107, 88], nEntries: 107, nProjects: 88, date: "2026-12-29"}
     teaches: "The SAME UniProt protein gets a distinct Protein IRI (entry/PRT<proj>_<ds>_<acc>) in every project that detected it. To find ALL evidence, filter by jpost:hasDatabaseSequence <purl.uniprot.org/uniprot/ACC> — the typed, indexed cross-ref — never by PRT IRI substring."
     traps_avoided:
       - "There is NO reverse `jpost:isDetectedIn` predicate (silent 0 rows). Reach proteins top-down through Dataset (jpost:hasDataset/jpost:hasProtein) or, for peptide coordinates, via jpost:hasPeptideEvidence."
@@ -154,7 +183,7 @@ examples:
       GROUP BY ?seq
       ORDER BY DESC(?nPsms)
       LIMIT 10
-    verified: {min_rows: 10, has_values: ["KVPQVSTPTLVEVSR"], date: "2026-08-07", first_row: "KVPQVSTPTLVEVSR (616 PSMs)"}
+    verified: {min_rows: 10, has_values: ["KVPQVSTPTLVEVSR"], date: "2026-12-29", first_row: "KVPQVSTPTLVEVSR (705 PSMs)"}
     teaches: "The AA string is on a child blank node typed obo:MS_1001344, reached via jpost:hasSequence [ … rdf:value ?seq ]. Protein→peptide runs through the jpost:hasPeptideEvidence bnode (jpost:hasPeptideEvidence/jpost:hasPeptide), which also carries FALDO start/end coordinates."
     traps_avoided:
       - "A direct `?pep rdf:value ?seq` (or `?pep ?p 'SEQ'`) matches nothing — the sequence is never a direct object of the Peptide (gotcha bnode_scaffolds). This is the single most common jPOST silent failure."
@@ -175,10 +204,18 @@ examples:
         }
       }
       LIMIT 25
-    verified: {row_count: 16, has_values: ["JPST001775"], date: "2026-08-07", first_row: "JPST001775 — SARS-CoV-2 proteomics reanalysis"}
+    verified: {row_count: 20, has_values: ["JPST001775"], date: "2026-12-29", first_row: "JPST001775 — SARS-CoV-2 proteomics reanalysis"}
     teaches: "Sample annotations are pre-typed ontology IRIs, so 'all projects/samples with property X' is an EXACT set enumeration — jpost:disease → obo:DOID_*, jpost:sampleType → NCIt/CLO/BTO, jpost:organ → NCIt/BTO, jpost:species → identifiers.org/taxonomy/*. Filter by the IRI, never bif:contains a name."
     traps_avoided:
-      - "Disease is SPARSE (only 6 distinct DOID values across 853 samples, ~10% of samples annotated). An empty result for a disease usually means it was never curated, not a query bug — sampleType (98.9%) and species (100%) are the dense annotations."
+      - "Disease is SPARSE (only 6 distinct DOID values across 857 samples, 12.1% of samples annotated). An empty result for a disease usually means it was never curated, not a query bug — sampleType (98.9%) and species (100%) are the dense annotations."
+      - say: "`jpost:disease` is not always an IRI. For 14 of the 104 annotated samples it is a blank node carrying only an rdfs:label ('Dysbiosis' 8, 'pancreas cancer' 6), so a DOID filter misses them. To list every annotated project, also match `?sample jpost:disease/rdfs:label ?name`."
+        check:
+          kind: count
+          date: "2026-12-29"
+          query: |
+            PREFIX jpost: <http://rdf.jpostdb.org/ontology/jpost.owl#>
+            SELECT (COUNT(DISTINCT ?s) AS ?n) WHERE { GRAPH <http://jpost.org/graph/database> { ?s a jpost:Sample ; jpost:disease/rdfs:label ?l } }
+          expect: {value: 14, tolerance: 0}
 
   - id: mod_by_unimod
     intent: enumerate/count modifications of a specific PTM type via the Unimod typing IRI (the modification set-level route)
@@ -191,10 +228,18 @@ examples:
           ?mod a unimod:UNIMOD_35 .    # UNIMOD_35 = Oxidation; swap the number for any PTM (4=carbamidomethyl, 1=acetyl, …)
         }
       }
-    verified: {n: 699291, date: "2026-08-07"}
+    verified: {n: 810099, date: "2026-12-29"}
     teaches: "To enumerate/count a specific PTM, type-filter on the Unimod IRI: ?mod a unimod:UNIMOD_<n>. This is THE set-level modification route — exact, no text match. A Modification also chains up via ^jpost:hasModification to its PSM/Peptide/Project when you need to scope the count."
     traps_avoided:
-      - "MUST use the unimod: prefix http://www.unimod.org/obo/unimod.obo# — `a obo:UNIMOD_35` (the obo PURL) returns 0 silently (gotcha unimod_prefix). Verified: unimod: = 699,291 vs obo: = 0."
+      - "MUST use the unimod: prefix http://www.unimod.org/obo/unimod.obo# — `a obo:UNIMOD_35` (the obo PURL) returns 0 silently (gotcha unimod_prefix)."
+      - say: "For phosphorylation, decide whether to include unlocalized sites. unimod:UNIMOD_21 covers 1,865,312 nodes in three groups: 1,719,297 are jpost:Modification; 144,499 are jpost:AmbiguousModification (they have a position but no jpost:modificationSite); 1,516 have neither class. Add `?mod a jpost:Modification` to count localized sites only."
+        check:
+          kind: count
+          date: "2026-12-29"
+          query: |
+            PREFIX jpost: <http://rdf.jpostdb.org/ontology/jpost.owl#>
+            SELECT (COUNT(DISTINCT ?m) AS ?n) WHERE { GRAPH <http://jpost.org/graph/database> { ?m a jpost:AmbiguousModification , <http://www.unimod.org/obo/unimod.obo#UNIMOD_21> } }
+          expect: {value: 144499, tolerance: 0.05}
 
   - id: ptm_absolute_position
     intent: translate a Modification's peptide-relative FALDO position into a UniProt-absolute residue number
@@ -220,33 +265,44 @@ examples:
       }
       ORDER BY ?protPos
       LIMIT 20
-    verified: {min_rows: 20, total_distinct_rows: 177, date: "2026-08-07", first_rows: "S@18, S@20, T@38, S@41"}
-    teaches: "jPOST carries TWO FALDO coordinate frames and a residue-level PTM question needs BOTH. A PeptideEvidence's faldo:location/faldo:begin/faldo:position is PROTEIN-absolute (its faldo:reference is the Protein IRI, e.g. entry/PRT1615_1_Q09666); a Modification's faldo:location/faldo:position is relative to its PARENT PEPTIDE (faldo:reference is a Peptide IRI, e.g. entry/PEP1616_1_354). Compose them: protein_position = peptide_begin + modification_relative_position - 1. faldo:location is near-universal on Unimod-typed mods (1,727,200 of 1,728,710 UNIMOD_21 = 99.9%), so no OPTIONAL is needed."
+    verified: {min_rows: 20, has_values: [18, 38], total_distinct_rows: 190, date: "2026-12-29", first_rows: "S@18, S@20, T@38, S@41"}
+    teaches: "jPOST carries TWO FALDO coordinate frames and a residue-level PTM question needs BOTH. A PeptideEvidence's faldo:location/faldo:begin/faldo:position is PROTEIN-absolute (its faldo:reference is the Protein IRI, e.g. entry/PRT1615_1_Q09666); a Modification's faldo:location/faldo:position is relative to its PARENT PEPTIDE (faldo:reference is a Peptide IRI, e.g. entry/PEP1616_1_354). Compose them: protein_position = peptide_begin + modification_relative_position - 1. faldo:location is near-universal on Unimod-typed mods (1,863,796 of 1,865,312 UNIMOD_21 = 99.9%), so no OPTIONAL is needed. Requiring jpost:modificationSite leaves out the ambiguous sites (mod_by_unimod)."
     traps_avoided:
       - "Treating a Modification's faldo:position as protein-absolute is the silent killer: it yields plausible-looking small residue numbers (here 21 instead of 2431) that are simply wrong for every peptide after the first. Nothing errors. The two ExactPosition nodes are structurally IDENTICAL — same predicate, same rdf:type faldo:ExactPosition — and differ ONLY in what faldo:reference points at, so read faldo:reference to know which frame you are in before doing arithmetic."
-      - "Do NOT add `?mod rdfs:label ?name` to this query to name the PTM. NO Unimod-typed Modification carries rdfs:label — verified 2026-08-07: UNIMOD_1/4/21/35 all return 0 labelled instances out of 274 / 1,810,303 / 1,728,710 / 699,291. As a required pattern it zeroes the whole query (see mod_frequency for the label-bearing population, and schema_delta for the modificationClass naming route)."
+      - say: "Do NOT add `?mod rdfs:label ?name` to this query to name the PTM. No Unimod-typed Modification carries rdfs:label, so as a required pattern it empties the whole result. Report the Unimod number instead (mod_frequency)."
+        check:
+          kind: zero_rows
+          date: "2026-12-29"
+          query: |
+            SELECT ?m WHERE { GRAPH <http://jpost.org/graph/database> { ?m a <http://www.unimod.org/obo/unimod.obo#UNIMOD_1> ; rdfs:label ?l } } LIMIT 1
 
   - id: mod_frequency
-    intent: rank modification types across the whole repository by occurrence (label-based aggregation)
+    intent: rank modification types across the whole repository by occurrence (grouping on the Unimod type)
     question: "What are the most frequent peptide modifications across all jPOST datasets?"
     complexity: aggregation
     sparql: |
       PREFIX jpost: <http://rdf.jpostdb.org/ontology/jpost.owl#>
-      PREFIX rdfs:  <http://www.w3.org/2000/01/rdf-schema#>
-      SELECT ?label (COUNT(?mod) AS ?n) WHERE {
+      SELECT ?unimod (COUNT(?mod) AS ?n) WHERE {
         GRAPH <http://jpost.org/graph/database> {
-          ?mod a jpost:Modification ; rdfs:label ?label .
-          FILTER(?label != "")    # ~5.2M mods carry an empty-string label (no Unimod name in source) — drop them
+          ?mod a jpost:Modification ; a ?unimod .
+          FILTER(?unimod != jpost:Modification)     # keep the Unimod type; the term number is the identity
         }
       }
-      GROUP BY ?label
+      GROUP BY ?unimod
       ORDER BY DESC(?n)
-      LIMIT 10
-    verified: {min_rows: 10, has_values: ["TMT6plex (N-term)", "TMTpro (N-term)"], date: "2026-08-07", first_row: "'TMT6plex (N-term)' = 444,696; then 'TMTpro (N-term)' 398,192"}
-    teaches: "jpost:Modification carries a denormalised human-readable rdfs:label (the Unimod name); GROUP BY it as-is to rank PTMs. Labels ARE the vocabulary — no join to Unimod needed for the name; use the unimod: type (mod_by_unimod) only to FILTER a specific PTM."
+    verified: {row_count: 22, has_values: ["http://www.unimod.org/obo/unimod.obo#UNIMOD_4", 2320669], date: "2026-12-29", first_rows: "UNIMOD_4 (Carbamidomethyl) 2,320,669; 21 (Phospho) 1,719,297; 35 (Oxidation) 809,245; 737 (TMT6plex) 778,345; 2016 (TMTpro) 702,148"}
+    teaches: "97.3% of modifications (8,033,082 of 8,257,577) are identified by a Unimod type and have no name in jPOST; the names above come from unimod.org. The other 224,495 have only an rdfs:label: Gln->pyro-Glu (N-term Q) 75,510, Acetyl (N-term) 69,923, Ammonia-loss (N-term C) 66,200, Glu->pyro-Glu (N-term E) 12,862. No modification has both."
     traps_avoided:
-      - "rdfs:label fails on Modification in TWO different ways, and only one is fixable with a FILTER. Of 12,518,574 Modification instances (verified 2026-08-07): 5,624,538 (44.9%) have NO rdfs:label PREDICATE AT ALL, 5,206,460 (41.6%) have rdfs:label \"\", and only 1,687,576 (13.5%) carry a real name. FILTER(?label != '') fixes the empty bucket — it CANNOT help with the absent bucket, because a required (non-OPTIONAL) rdfs:label pattern drops those 5.6M rows before any FILTER runs. Wrap rdfs:label in OPTIONAL whenever the query is not already restricted to the label-bearing population."
-      - "The absent-label population is not random: it is the Unimod-TYPED one. Type-filtering (`?mod a unimod:UNIMOD_21`) and joining rdfs:label as a required pattern returns ZERO rows total even though each condition alone matches millions — the two populations are effectively disjoint (example ptm_absolute_position)."
+      - say: "Ranking on rdfs:label alone looks complete but sees only 224,495 of 8,257,577 modifications (2.7%), all N-terminal. Carbamidomethyl, phospho, oxidation and the TMT labels are missing with no error."
+        check:
+          kind: count
+          date: "2026-12-29"
+          query: |
+            PREFIX jpost: <http://rdf.jpostdb.org/ontology/jpost.owl#>
+            SELECT (COUNT(DISTINCT ?m) AS ?n) WHERE { GRAPH <http://jpost.org/graph/database> { ?m a jpost:Modification ; rdfs:label ?l } }
+          expect: {value: 224495, tolerance: 0.05}
+      - "Rank types and labels in TWO queries. A UNION of both patterns under one GROUP BY silently lost most label rows here (2,696 instead of 75,510 for Gln->pyro-Glu, and no Acetyl row; 2026-12-29)."
+      - "N-terminal acetylation is split between the two: 'Acetyl (N-term)' by label and unimod:UNIMOD_1 by type. Add both when counting it."
 
   - id: datasets_per_project
     intent: aggregate the Project→Dataset 1:N relation (project scope sanity check)
@@ -263,8 +319,8 @@ examples:
       GROUP BY ?id
       ORDER BY DESC(?nDatasets)
       LIMIT 5
-    verified: {min_rows: 5, has_values: ["JPST001781"], date: "2026-08-07", first_row: "JPST001781 = 30 datasets", totals: "598 projects / 853 datasets"}
-    teaches: "Project ↔ Dataset is 1:N (598 → 853, ~1.4/project); a few mega-projects bundle dozens of runs. Dataset is the hub that connects DOWN to Profile, Protein, and Peptide via three parallel direct predicates."
+    verified: {min_rows: 5, has_values: ["JPST001781"], date: "2026-12-29", first_row: "JPST001781 = 30 datasets", totals: "598 projects / 857 datasets"}
+    teaches: "Project ↔ Dataset is 1:N (598 → 857, ~1.4/project); a few mega-projects bundle dozens of runs. Dataset is the hub that connects DOWN to Profile, Protein, and Peptide via three parallel direct predicates."
 
   - id: xdb_uniprot
     intent: "cross-DB: jPOST-detected proteins → UniProt name/organism via SERVICE federation (UniProt is off-endpoint)"
@@ -285,18 +341,18 @@ examples:
         }
       }
       LIMIT 5
-    verified: {row_count: 1, has_values: ["P02768", "Albumin"], date: "2026-08-07", first_row: "P02768 → 'Albumin' / 'Homo sapiens'"}
+    verified: {row_count: 1, has_values: ["P02768", "Albumin"], date: "2026-12-29", first_row: "P02768 → 'Albumin' / 'Homo sapiens'"}
     teaches: "jPOST and UniProt are on SEPARATE endpoints (primary vs sib), so the join MUST be SPARQL 1.1 SERVICE federation, not a same-endpoint GRAPH block. jpost:hasDatabaseSequence yields the exact purl.uniprot.org/uniprot IRI that UniProt keys on — a clean bridge, no TogoID, no text match."
     traps_avoided:
       - "Querying purl.uniprot.org/uniprot/* as a co-hosted GRAPH on primary returns 0 rows silently (gotcha uniprot_off_endpoint). SELECT DISTINCT because a protein recurs across many projects' PRT IRIs, all sharing one hasDatabaseSequence target."
 
 # ── schema_delta: non-obvious predicates/structure NO example above already demonstrates. ──
 schema_delta:
-  - "Protein is MULTI-TYPED: every jpost:Protein also carries obo:MS_1001591 (anchor) + obo:MS_1002401 (representative), and ~66% carry jpost:RepresentativeIsoform. `?p a jpost:Protein` is the correct filter; don't assume it's the only type on a DESCRIBE."
+  - "Protein is MULTI-TYPED: besides jpost:Protein (1,064,462) it carries PSI-MS group types that do NOT cover every protein — obo:MS_1002401 64.6%, MS_1001597 20.9%, MS_1001595 13.9%, MS_1001591 7.2% — and jpost:RepresentativeIsoform on 63.8%. Filter on `?p a jpost:Protein`; any of the others drops proteins silently."
   - "rdfs:label on a Protein IS the bare UniProt accession string (e.g. 'P02768'); dct:identifier is the PRT id. For the structured UniProt link use jpost:hasDatabaseSequence (typed purl, 100%), not the label."
-  - "TWO DISJOINT Modification populations, and which one you are in decides what is queryable (the composition is worked in example ptm_absolute_position): UNIMOD-TYPED mods carry a position (faldo:location, 99.9%) and jpost:modificationSite but NO rdfs:label; LABEL-BEARING mods (e.g. 'TMTpro (N-term)') carry the human-readable Unimod name but no position triple, by design. There is no single Modification query that yields both a name and a residue position."
-  - "NAMING a Unimod-typed Modification is IMPOSSIBLE inside jPOST — stop looking for a route. The term IRI unimod:UNIMOD_21 carries ZERO triples anywhere on this endpoint, and Unimod-typed mods have no rdfs:label (example ptm_absolute_position). The one predicate that looks like a fallback, `jpost:modificationClass` -> a jpost:JPO_* IRI whose rdfs:label ('Post-translational') sits in the SCHEMA graph <http://rdf.jpostdb.org/ontology/jpost.owl>, is a DEAD END at scale: verified 2026-08-07 it exists on just 4,477 modifications database-wide across 6 classes (only 1,510 of 1,728,710 UNIMOD_21 = 0.087%), so it silently drops ~99.9% of any type-filtered set. Treat the Unimod NUMBER as the identity and map it to a name out-of-band."
-  - "Sample annotation namespaces (all pre-typed IRIs, see enum_disease): jpost:sampleType → NCIt Thesaurus.owl#C…/CLO/BTO (98.9%); jpost:organ → NCIt/BTO (6.2%); jpost:cellLine → BTO/CL/CLO (67.6%); jpost:diseaseClass → DOID + jpost:JPO_* coarse buckets (12.5%). Note some sampleType IRIs appear in BOTH `#CLO_0000031` and `#CLO:0000031` punctuation variants — match with a VALUES set or STRENDS if enumerating a category exhaustively."
+  - "Both kinds of Modification (mod_frequency) carry faldo:location and jpost:modificationSite; for the label-only ones the site is the string 'N-term'."
+  - "`jpost:modificationClass` is not a way to name a modification: it exists on only 4,920 modifications across 6 jpost:JPO_* classes (1,516 of the 1,865,312 UNIMOD_21). unimod:UNIMOD_21 itself has no triples on this endpoint, so map the number to a name outside jPOST."
+  - "Sample annotation namespaces (all pre-typed IRIs, see enum_disease): jpost:sampleType → NCIt Thesaurus.owl#C…/CLO/BTO (98.9%); jpost:organ → NCIt/BTO (6.2%); jpost:cellLine → BTO/CL/CLO (70.7%); jpost:diseaseClass → DOID + jpost:JPO_* coarse buckets (13.0%). Two sampleType terms appear in BOTH punctuation variants (`#CLO_0000031` 426 / `#CLO:0000031` 13; `#BTO:0000214` 71 / `#BTO_0000214` 16) — match with a VALUES set or STRENDS if enumerating a category exhaustively."
   - "DOID→MONDO label: jPOST disease is DOID only (no label). To get a disease name, GRAPH-pin ontology/mondo and match the DOID local-id literal in oboInOwl:hasDbXref (e.g. 'DOID:0080600'), then read rdfs:label — MONDO's graph URI on primary is http://rdfportal.org/ontology/mondo."
 
 # ── id_join_map: how to anchor stably and cross to other resources. ──
@@ -311,28 +367,11 @@ id_join_map:
     taxonomy: "Sample jpost:species → http://identifiers.org/taxonomy/<taxid> (100% of samples); NCBITaxon class reachable in the co-hosted taxonomy/ontology graphs"
   xrefs:                          # outbound references carried on jPOST entities
     uniprot:         "Protein jpost:hasDatabaseSequence → http://purl.uniprot.org/uniprot/ACC (typed, 100%). ALSO rdfs:seeAlso to identifiers.org/uniprot/ACC AND purl.uniprot form. UniProt is OFF-endpoint (sib) → join via SERVICE (example xdb_uniprot)."
-    proteomexchange: "Project rdfs:seeAlso → proteomecentral.proteomexchange.org/dataset/RPXD… (>95% of projects)"
+    proteomexchange: "Project rdfs:seeAlso → proteomecentral.proteomexchange.org/dataset/RPXD… (100% of projects)"
     jpostrepo:       "Project rdfs:seeAlso + foaf:page → repository.jpostdb.org/entry/JPST… (100%)"
   bridged_via_togoid:             # NOT co-hosted on primary — route via togoid_convertId on the UniProt accession
     - "PDB, Ensembl, RefSeq, gene-level DBs: extract the UniProt accession (jpost:hasDatabaseSequence) then togoid_convertId, or SERVICE UniProt on sib and follow its xrefs."
 
-# ── byte-count footer (spec §5 item 7) ──
-# v2: `wc -c togo_mcp/data/mie/jpostdb.yaml` = 45716 bytes
-# v3: `wc -c benchmark/studies/redesign/mie_v3/jpostdb.yaml` = 19563 bytes → 57.2% smaller than v2.
-# (2026-08-07 revision, from a live AHNAK/Q09666 phosphosite debugging session. All 8 pre-existing examples
-#  re-ran with figures UNCHANGED — jpostdb is stable; the changes are additions and corrections, not drift:
-#   - NEW example ptm_absolute_position: jPOST has TWO FALDO coordinate frames (PeptideEvidence begin =
-#     protein-absolute, Modification position = peptide-relative, distinguishable only by faldo:reference) and
-#     the residue-level PTM question needs both composed. The old schema_delta line stated the pieces but no
-#     example composed them, so the arithmetic had to be rediscovered; that line is now rewritten around the
-#     two-disjoint-populations fact the example does NOT show.
-#   - mod_frequency: the label trap had only the empty-string case. Measured the real split — 5,624,538 mods
-#     have NO rdfs:label PREDICATE (44.9%), 5,206,460 have "" (41.6%), 1,687,576 have a name (13.5%). FILTER
-#     fixes only the second; the first needs OPTIONAL. No Unimod-typed mod carries a label at all.
-#   - global_gotchas bnode_scaffolds (3): a nodeID:// from tool output is an execution-local display label —
-#     FILTER(?x = <nodeID://…>) silently matches nothing.
-#   - CORRECTED the 2g claim. The old "single-tenant, ZERO overlap" held only for jPOST-MINTED IRIs (still true,
-#     re-probed). The endpoint now also carries ~40 rdf.glycosmos.org/* graphs, and the HUB IRIs jPOST points at
-#     ARE re-declared: an unpinned rdfs:label on a jPOST-referenced UniProt IRI is x2 (212 rows for 106 entries).
-#     New gotcha hub_union_inflation + graphs.co_hosted split into jpost_own_iris_clean / hub_iris_ARE_redeclared.
-#   - entity_counts: samples_with_disease was 6, which was the distinct-DOID count, not the sample count (86).)
+# 2026-12-29: figures and structure re-measured after an upstream reload (12.5M → 8.3M modifications). The N-term TMT
+# labels and the empty-string labels are gone, so mod_frequency now groups on the Unimod type; the graph gotcha no longer
+# claims that an unpinned query returns nothing (it returns the union).

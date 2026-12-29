@@ -2,7 +2,8 @@
 # Format: togo_mcp/data/docs/MIE_v3_spec.md. Every verified count/result re-run live on the taxonomy
 # endpoint (rdfportal primary) 2026-07-22. Tier-C DB (enumeration_audit.md): tax:rank IRI (rank enum)
 # and rdfs:subClassOf(+/*) subtree are the CORE routes — both first-class below, each carrying its
-# load-bearing graph-pin caveat inline (route+caveat kept as one unit per §4.4).
+# load-bearing graph-pin caveat inline (route+caveat kept as one unit per §4.4). All figures re-measured
+# 2026-12-29 against the 2026-12-10 data load.
 # Byte count vs the v2 file it replaces (spec §5 item 7): v2 togo_mcp/data/mie/taxonomy.yaml = 33,096 bytes;
 # this v3 file = 19,812 bytes → 40.1% smaller. See the footer for the exact `wc -c` figures.
 mie_spec: 3                        # format version — see MIE_v3_spec.md §2
@@ -12,7 +13,7 @@ database: taxonomy
 discovery:
   title: NCBI Taxonomy RDF
   description: >
-    Hierarchical biological classification of ~2.84M taxa (species → root) with scientific/common names,
+    Hierarchical biological classification of ~3.26M taxa (species → root) with scientific/common names,
     synonyms, 45 rank IRIs, nuclear+mitochondrial genetic codes, and owl:sameAs/rdfs:seeAlso cross-links
     to OBO NCBITaxon and UniProt — the organism backbone joined by every taxon-scoped DB on RDF Portal.
   keywords: [taxonomy, organism, species, taxon, rank, lineage, phylogeny, classification, scientific name,
@@ -24,38 +25,54 @@ endpoint: https://rdfportal.org/primary/sparql   # RDF Portal "primary" endpoint
 base_uri: http://identifiers.org/taxonomy/        # taxon subject IRIs: identifiers.org/taxonomy/{numeric-id}
 graphs:
   primary: http://rdfportal.org/ontology/taxonomy   # the authoritative graph — the MANDATORY pin target
-  co_hosted:                       # same endpoint; BOTH re-use the taxo:Taxon class → union hazards
+  co_hosted:                       # same endpoint; ALL THREE re-use the taxo:Taxon class → union hazards
     dataset/microbedbjp: >
       RE-DECLARATION TRAP (inflation + stale names). An older nomenclature vintage that re-uses the SAME
-      identifiers.org/taxonomy/N IRIs with its OWN tax:scientificName/tax:rank copies, so an UNPINNED
-      taxon-name/rank join DOUBLES and renamed clades appear under BOTH names — live 2026-07-22, taxon:1224
+      identifiers.org/taxonomy/N IRIs (2,176,566) with its OWN tax:scientificName/tax:rank copies, so an UNPINNED
+      taxon-name/rank join multiplies and renamed clades appear under BOTH names — live 2026-12-29, taxon:1224
       tax:scientificName = "Proteobacteria" (microbedbjp) AND "Pseudomonadota" (ontology/taxonomy) over the
       union (gotcha pin_graph, superkingdom). ALSO the sole source of the phantom tax:Superkingdom rank
       (gotcha superkingdom). FIX = pin GRAPH/FROM <http://rdfportal.org/ontology/taxonomy>.
+    dataset/mbgd: >
+      RE-DECLARATION TRAP (inflation), present since after 2026-11-10. A current copy of the taxonomy: 3,019,311 of
+      the SAME taxon IRIs with their own name, rank and rdfs:subClassOf. Phylum names agree with the authoritative
+      graph, so nothing looks wrong; rows only multiply (gotcha pin_graph).
     dataset/gtdb: >
       SCOPE-BLEED (entity inflation, NO row duplication). ~901K taxo:Taxon nodes under DISJOINT IRIs (zero
       overlap with the authoritative graph) — cannot multiply an IRI-specific join, but an unpinned
-      enumeration/COUNT absorbs them as extra entities: `?t a taxo:Taxon` = 3,764,445 unpinned vs 2,840,372
-      pinned (×1.33, live 2026-07-22). Every row is unique so COUNT(DISTINCT) does NOT fix it — only the graph pin does.
+      enumeration/COUNT absorbs them as extra entities: COUNT(DISTINCT ?t) over `?t a taxo:Taxon` = 4,190,765
+      unpinned vs 3,264,874 pinned (×1.28, live 2026-12-29). Every row is unique so COUNT(DISTINCT) does NOT fix it — only the graph pin does.
 
-entity_counts:                     # graph-pinned COUNT(DISTINCT), live 2026-07-22
-  taxa_total:        2840372       # pinned to ontology/taxonomy; UNPINNED = 3,764,445 (+gtdb+microbedbjp, gotcha pin_graph) — never report
-  rank_species:      2315826
-  rank_genus:        132573
-  rank_family:       11524
-  rank_order:        2139
-  rank_class:        627
-  rank_phylum:       336
+entity_counts:                     # graph-pinned COUNT(DISTINCT), live 2026-12-29
+  taxa_total:        3264874       # pinned to ontology/taxonomy; UNPINNED COUNT(*) = 9,362,092 (gotcha pin_graph) — never report
+  rank_species:      2720056
+  rank_genus:        144973
+  rank_family:       12080
+  rank_order:        2209
+  rank_class:        649
+  rank_phylum:       343
   rank_kingdom:      22
-  coverage: "scientificName ~99% · owl:sameAs exactly 5/taxon (OBO+DDBJ+NCBI-web+OBO-OWL+BerkeleyBOP) · rdfs:seeAlso exactly 1 UniProt link/taxon · commonName ~11% (higher in vertebrates)"
+  coverage: "scientificName 100%, exactly 1/taxon · owl:sameAs exactly 5/taxon (OBO+DDBJ+NCBI-web+OBO-OWL+BerkeleyBOP) · rdfs:seeAlso exactly 1 UniProt link/taxon · commonName only 0.34% (11,122 taxa) · genbankCommonName 1.0% (32,604)"
 
 global_gotchas:                    # the few that bite ANY query on this DB — verified 2026-07-22
   - id: pin_graph
     say: >
-      ALWAYS FROM (or GRAPH-pin) <http://rdfportal.org/ontology/taxonomy>. Two co-hosted graphs re-use the
-      taxo:Taxon class: microbedbjp re-declares the SAME taxon IRIs (doubles name/rank joins + stale names),
-      gtdb adds ~901K disjoint taxa (scope-bleeds enumerations/counts, ×1.33). Unpinned queries return a
-      plausible WRONG result, never an error. DISTINCT does not fix scope-bleed — only the pin does.
+      ALWAYS FROM (or GRAPH-pin) <http://rdfportal.org/ontology/taxonomy>. Three co-hosted graphs re-use the
+      taxo:Taxon class: mbgd and microbedbjp re-declare the SAME taxon IRIs (microbedbjp with stale names),
+      gtdb adds ~901K disjoint taxa. `?t a taxo:Taxon` counts ×2.87 unpinned, and each further predicate
+      multiplies again: the names of the children of one genus come back ×7.5 (90 rows for 12). Never an error.
+      DISTINCT does not fix scope-bleed — only the pin does.
+    check:
+      kind: ratio
+      date: "2026-12-29"
+      unpinned: |
+        PREFIX tax: <http://ddbj.nig.ac.jp/ontologies/taxonomy/>
+        SELECT (COUNT(*) AS ?n) WHERE { ?t rdfs:subClassOf <http://identifiers.org/taxonomy/561> . ?t tax:scientificName ?name }
+      pinned: |
+        PREFIX tax: <http://ddbj.nig.ac.jp/ontologies/taxonomy/>
+        SELECT (COUNT(*) AS ?n) FROM <http://rdfportal.org/ontology/taxonomy>
+        WHERE { ?t rdfs:subClassOf <http://identifiers.org/taxonomy/561> . ?t tax:scientificName ?name }
+      expect: {ratio: 7.5, tolerance: 0.05}
   - id: superkingdom
     say: >
       tax:Superkingdom DOES NOT EXIST in the authoritative graph — `?t tax:rank tax:Superkingdom` returns 0
@@ -63,19 +80,25 @@ global_gotchas:                    # the few that bite ANY query on this DB — 
       WRONG graph (worse than a 0-row failure). The ~14 top-level clades (Bacteria taxon:2, Archaea 2157,
       Eukaryota 2759, Viruses 10239 + ~10 viral realms) carry the BARE namespace IRI
       <http://ddbj.nig.ac.jp/ontologies/taxonomy/> as their rank — see example domain_clades.
+    check:
+      kind: zero_rows
+      date: "2026-12-29"
+      query: |
+        PREFIX tax: <http://ddbj.nig.ac.jp/ontologies/taxonomy/>
+        SELECT ?t FROM <http://rdfportal.org/ontology/taxonomy> WHERE { ?t tax:rank tax:Superkingdom } LIMIT 1
   - id: start_iri
     say: >
       An UNBOUNDED rdfs:subClassOf(+/*) with an unbound subject is REJECTED, not slow — Virtuoso answers in
       0.2s with HTTP 500 "transitive start not given" / "neither end of it is bound by equality to other
       columns or parameters" (verified 2026-08-26; this entry blamed a 60s timeout until then). Read the
       message as "anchor one end", not "the endpoint is loaded" — waiting or retrying will never help.
-      ANCHORED, the transitive walk is cheap and the 2.84M taxa are irrelevant to its cost: a phylum-wide
-      descendant subtree from Chordata (7711) returns 131,915 in 0.8s. So anchor on a specific taxon IRI (the
+      ANCHORED, the transitive walk is cheap and the 3.26M taxa are irrelevant to its cost: a phylum-wide
+      descendant subtree from Chordata (7711) returns 153,866 in 0.7s. So anchor on a specific taxon IRI (the
       start of an ancestor walk, or the clade root of a descendant subtree) because the engine requires it —
       and carry a LIMIT on exploratory (non-COUNT) forms for your own sake, not the endpoint's.
     check:
       kind: error            # the unanchored transitive form must keep being rejected
-      date: "2026-08-26"
+      date: "2026-12-29"
       expect: {timeout_s: 60}
       query: |
         PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
@@ -86,6 +109,11 @@ global_gotchas:                    # the few that bite ANY query on this DB — 
       Taxon subjects use http://identifiers.org/taxonomy/{id} ONLY. The OBO form
       http://purl.obolibrary.org/obo/NCBITaxon_{id} appears solely as an owl:sameAs OBJECT — using it in
       subject position returns 0 rows silently. Convert via owl:sameAs, do not assume it.
+    check:
+      kind: zero_rows
+      date: "2026-12-29"
+      query: |
+        SELECT ?p FROM <http://rdfportal.org/ontology/taxonomy> WHERE { <http://purl.obolibrary.org/obo/NCBITaxon_9606> ?p ?o } LIMIT 1
 
 # ── examples: verified, executable atoms. Taxon is the hub: rdfs:label (sci name), dcterms:identifier (int
 #    taxid), tax:rank (→ a rank IRI), rdfs:subClassOf (→ the SINGLE immediate parent — a true hierarchy). ──
@@ -109,8 +137,8 @@ examples:
         OPTIONAL { ?taxon tax:geneticCode ?geneticCode }
       }
       LIMIT 10
-    verified: {row_count: 2, has_values: ["Mus musculus", "Species"], date: "2026-07-22", first_row: "taxon:10090 = Mus musculus (Species, common 'mouse', GeneticCode1)"}
-    teaches: "Anchor on the taxon IRI (identifiers.org/taxonomy/{taxid}); rdfs:label == tax:scientificName (the sci name), dcterms:identifier is the integer taxid, tax:rank yields a rank IRI. commonName (~11%) and geneticCode are OPTIONAL. Discover unknown taxids with ncbi_esearch('taxonomy', 'name')."
+    verified: {row_count: 2, has_values: ["Mus musculus", "Species"], date: "2026-12-29", first_row: "taxon:10090 = Mus musculus (Species, common 'mouse', GeneticCode1)"}
+    teaches: "Anchor on the taxon IRI (identifiers.org/taxonomy/{taxid}); rdfs:label == tax:scientificName (the sci name), dcterms:identifier is the integer taxid, tax:rank yields a rank IRI. commonName is rare (0.34% of taxa) — keep it OPTIONAL. Discover unknown taxids with ncbi_esearch('taxonomy', 'name')."
 
   - id: species_in_genus
     intent: direct children of a genus filtered by rank IRI (the rank-enum route, one level down)
@@ -127,7 +155,7 @@ examples:
                  rdfs:subClassOf taxon:561 ; rdfs:label ?label .
       }
       LIMIT 20
-    verified: {row_count: 10, has_values: ["Escherichia coli"], date: "2026-07-22", first_row: "taxon:562 = Escherichia coli"}
+    verified: {row_count: 10, has_values: ["Escherichia coli"], date: "2026-12-29", first_row: "taxon:562 = Escherichia coli"}
     teaches: "Combine the rank IRI (tax:Species) with a bare rdfs:subClassOf <genusIRI> for direct children at a chosen rank — a controlled-vocab filter, never a label text-search. Escherichia has exactly 10 species. For deeper-than-one-level use subClassOf* (example subtree_enum)."
 
   - id: lineage
@@ -147,7 +175,7 @@ examples:
       }
       ORDER BY DESC(?id)
       LIMIT 50
-    verified: {row_count: 32, has_values: ["Clade", "cellular organisms"], date: "2026-07-22", note: "Homo sapiens → Homo → Hominidae → … → Eukaryota → cellular organisms → root (many intervening ranks are 'Clade')"}
+    verified: {row_count: 32, has_values: ["Clade", "cellular organisms"], date: "2026-12-29", note: "Homo sapiens → Homo → Hominidae → … → Eukaryota → cellular organisms → root (many intervening ranks are 'Clade')"}
     teaches: "rdfs:subClassOf* from a START taxon IRI walks the ancestor chain (inclusive of self). Anchoring on the specific IRI is mandatory — with an unbound subject Virtuoso rejects the path outright, in 0.2s, with 'transitive start not given' (gotcha start_iri). Note most intermediate nodes carry rank tax:Clade, not a Linnaean rank."
 
   - id: count_by_rank
@@ -166,10 +194,10 @@ examples:
       }
       GROUP BY ?rank ?rankLabel
       ORDER BY DESC(?count)
-    verified: {row_count: 7, has_values: [2428394, 133220, 11564, 2154], species: 2428394, genus: 133220, family: 11564, order: 2154, class: 636, phylum: 338, kingdom: 22, note: "re-measured 2026-09-14: species 2,315,826 -> 2,428,394 (+4.9%) since 2026-07-22", date: "2026-09-14"}
+    verified: {row_count: 7, has_values: [2720056, 144973, 12080, 2209], species: 2720056, genus: 144973, family: 12080, order: 2209, class: 649, phylum: 343, kingdom: 22, note: "these grow with every data load (species 2,315,826 in July, 2,720,056 in December 2026) — re-run, do not quote", date: "2026-12-29"}
     teaches: "The rank-enumeration route: VALUES over rank IRIs (tax:Species/Genus/Family/…) + COUNT(DISTINCT). Rank IRIs are the controlled vocabulary — filtering by them is exact and index-fast, never a label match. This is the primary 'all taxa at rank X' answer."
     traps_avoided:
-      - "MUST pin FROM <ontology/taxonomy>: unpinned, gtdb's ~901K taxa + microbedbjp's re-declared copies inflate every rank count (gotcha pin_graph). DISTINCT does not save you — the surplus rows are distinct entities."
+      - "MUST pin FROM <ontology/taxonomy>: unpinned, gtdb's ~901K taxa and the mbgd + microbedbjp copies inflate every rank count (gotcha pin_graph). DISTINCT does not save you — the surplus rows are distinct entities."
 
   - id: subtree_enum
     intent: enumerate ALL species under a WHOLE clade via the transitive subtree (THE set-level subtree route)
@@ -184,19 +212,19 @@ examples:
       WHERE {
         ?species rdfs:subClassOf* taxon:543 ; tax:rank tax:Species .
       }
-    verified: {n: 23148, date: "2026-07-22", note: "family 543 = Enterobacteriaceae; the subtree spans all descendant genera"}
+    verified: {n: 24440, date: "2026-12-29", note: "family 543 = Enterobacteriaceae; the subtree spans all descendant genera"}
     teaches: "The subtree-enumeration route: rdfs:subClassOf* <cladeIRI> gathers EVERY descendant at any depth, then a rank filter (tax:Species) selects the level you want. This is THE way to answer 'all X under genus/family/order Y' — a bare rdfs:subClassOf reaches only direct children and misses everything below the next rank."
     traps_avoided:
-      - say: "ontology/taxonomy is a TRUE hierarchy (rdfs:subClassOf = the single immediate parent), so descending a clade REQUIRES the transitive `*` — not a flattened lineage. Anchor on the clade IRI (gotcha start_iri): unanchored, Virtuoso REJECTS the path outright. Anchored, size is not the problem — a phylum-wide subtree from Chordata (7711) returns 131,915 taxa in 0.8s, where this line warned it 'can exceed 60s' until 2026-08-26. Go as broad as your question needs."
+      - say: "ontology/taxonomy is a TRUE hierarchy (rdfs:subClassOf = the single immediate parent), so descending a clade REQUIRES the transitive `*` — not a flattened lineage. Anchor on the clade IRI (gotcha start_iri): unanchored, Virtuoso REJECTS the path outright. Anchored, size is not the problem — a phylum-wide subtree from Chordata (7711) returns 153,866 taxa in 0.7s, where this line warned it 'can exceed 60s' until 2026-08-26. Go as broad as your question needs."
         check:
           kind: count       # the phylum-wide subtree the old text called too big
-          date: "2026-08-26"
+          date: "2026-12-29"
           query: |
             PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
             SELECT (COUNT(*) AS ?n) FROM <http://rdfportal.org/ontology/taxonomy>
             WHERE { ?t rdfs:subClassOf* <http://identifiers.org/taxonomy/7711> }
-          expect: {value: 131915, tolerance: 0.05}
-      - "Pin FROM <ontology/taxonomy> — unpinned, gtdb/microbedbjp descendants scope-bleed into the count (gotcha pin_graph)."
+          expect: {value: 153866, tolerance: 0.05}
+      - "Pin FROM <ontology/taxonomy> — unpinned, gtdb/mbgd/microbedbjp descendants scope-bleed into the count (gotcha pin_graph)."
 
   - id: domain_clades
     intent: select the ~14 top-level clades — the tax:Superkingdom silent-failure workaround
@@ -213,7 +241,7 @@ examples:
                rdfs:label ?label .
         FILTER(?taxon != <http://identifiers.org/taxonomy/131567>)        # exclude the "cellular organisms" root
       }
-    verified: {row_count: 14, has_values: ["Viruses", "Riboviria"], date: "2026-07-22", note: "Bacteria(2), Archaea(2157), Eukaryota(2759), Viruses(10239) + ~10 viral realms (Riboviria, Duplodnaviria, Varidnaviria, …)"}
+    verified: {row_count: 14, has_values: ["Viruses", "Riboviria"], date: "2026-12-29", note: "Bacteria(2), Archaea(2157), Eukaryota(2759), Viruses(10239) + ~10 viral realms (Riboviria, Duplodnaviria, Varidnaviria, …)"}
     teaches: "Top-level clades carry the BARE namespace IRI <http://ddbj.nig.ac.jp/ontologies/taxonomy/> as their rank (NCBI leaves them formally rank-less). Select by that IRI and exclude the 'cellular organisms' root (taxon:131567), which shares it, to get the ~14 biological top clades."
     traps_avoided:
       - "tax:Superkingdom does NOT exist (gotcha superkingdom): pinned it 0-rows, unpinned it returns 173,618 legacy microbedbjp rows — a query that 'works' unpinned is reading the wrong graph. Use the bare-namespace rank IRI in the pinned graph instead."
@@ -234,7 +262,7 @@ examples:
       GROUP BY ?genus ?genusLabel
       ORDER BY DESC(?speciesCount)
       LIMIT 10
-    verified: {min_rows: 10, has_values: ["Astragalus", "Cortinarius"], top: "Cortinarius 2070, Astragalus 1630, Megaselia 1312, Russula 1285", date: "2026-07-22"}
+    verified: {min_rows: 10, has_values: ["Astragalus", "Hieracium"], top: "Hieracium 4826, Astragalus 3103, Piper 2454, Taraxacum 2286", date: "2026-12-29"}
     teaches: "Join two rank tiers on the single-step rdfs:subClassOf (species → its genus), constrain BOTH ends by rank IRI, then GROUP BY the parent. Direct subClassOf (not `*`) is correct here — a species' genus is its immediate parent."
 
   - id: xdb_bacdive
@@ -258,24 +286,24 @@ examples:
           FILTER(isNumeric(?taxID))
         }
       }
-    verified: {n: 2450, date: "2026-07-22"}
+    verified: {n: 2450, date: "2026-12-29"}
     teaches: "NCBI Taxonomy is the organism backbone co-hosted on `primary`: expand a clade to its species taxids with subClassOf* IN GRAPH <ontology/taxonomy>, then join dcterms:identifier (int taxid) to another DB's taxid key — here BacDive schema:hasTaxID — as a direct GRAPH join, no TogoID bridge. Same pattern reaches any taxid-keyed DB on the endpoint."
     traps_avoided:
       - "BacDive schema:hasTaxID is xsd:int and ALSO appears as a plain string — FILTER(isNumeric(?taxID)) before the join, and never FILTER(datatype()=xsd:integer) (the values are xsd:int, 0 rows)."
 
 # ── schema_delta: non-obvious predicates/structure NO example above already shows. ──
 schema_delta:
-  - "Naming variants beyond scientificName/commonName: tax:genbankCommonName (preferred GenBank common name), tax:synonym (historical names, e.g. E. coli 'Bacillus coli'), tax:equivalentName, tax:authority (full citation 'Homo sapiens Linnaeus, 1758'), tax:uniqueName (disambiguation). commonName ~11%; synonyms/authority richest in bacteria."
-  - "Genetic codes: tax:geneticCode (nuclear) and tax:geneticCodeMt (mitochondrial) → tax:GeneticCode{N} IRIs (rdfs:label carries the code name). ~100% where a genome exists."
+  - "Naming variants beyond scientificName/commonName: tax:genbankCommonName (preferred GenBank common name), tax:synonym (historical names, e.g. E. coli 'Bacillus coli'), tax:equivalentName, tax:authority (full citation 'Homo sapiens Linnaeus, 1758'), tax:uniqueName (disambiguation). tax:authority covers 1.41M triples, tax:synonym 486K."
+  - "Genetic codes: tax:geneticCode (nuclear) and tax:geneticCodeMt (mitochondrial) → tax:GeneticCode{N} IRIs (rdfs:label carries the code name): nuclear 100%, mitochondrial 70% of taxa."
   - "Reorganization history: tax:merged → the identifiers.org/taxonomy IRIs of taxa merged INTO this one (bacteria-heavy); tax:typeMaterial → strain-collection strings ('ATCC 11775', 'DSM 30083') on bacterial/fungal species."
-  - "rank IRIs beyond the Linnaean seven: 45 total including tax:Subspecies, tax:Strain, tax:Varietas, tax:NoRank (253K taxa incl. root taxon:1), and tax:Clade (unranked internal nodes — dominant in a deep lineage, see example lineage)."
+  - "rank IRIs beyond the Linnaean seven: 45 total including tax:Subspecies, tax:Strain, tax:Varietas, tax:NoRank (271K taxa incl. root taxon:1), and tax:Clade (unranked internal nodes — dominant in a deep lineage, see example lineage)."
   - "Label discovery when the taxid is unknown: `?label bif:contains \"'mouse'\"` (Virtuoso indexed full-text, faster than FILTER CONTAINS) inside the pinned graph — then switch to the taxon IRI for real work. Split any property path before the bif:contains text node."
 
 # ── id_join_map: how to anchor stably and cross to other resources. ──
 id_join_map:
   stable_anchor: >
     Taxon IRI http://identifiers.org/taxonomy/{taxid} (== dcterms:identifier integer). rdfs:label ==
-    tax:scientificName is the human key (~99%). NEVER use the OBO form NCBITaxon_{id} as a subject
+    tax:scientificName is the human key (100%). NEVER use the OBO form NCBITaxon_{id} as a subject
     (gotcha obo_iri_subject) — it is an owl:sameAs object only.
   same_endpoint_joins:            # co-hosted on `primary` — direct GRAPH join, NO TogoID
     taxid_keyed_dbs: "the integer taxid (dcterms:identifier) joins to any taxid-keyed DB on `primary` — e.g. BacDive schema:hasTaxID (example xdb_bacdive), MediaDive; expand a clade first via subClassOf* to reach every member"
