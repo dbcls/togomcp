@@ -13,6 +13,12 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+## [2.41.0] - 2026-12-29
+<!-- whatsnew: 2026-12-29 | <code>get_MIE_file</code> can now explain how to join two databases: add <code>join_with</code> to get a tested route, the queries, and what the join loses. Three pairs to start: ChEMBL–UniProt, ChEMBL–MeSH and PDB–UniProt. -->
+
+MINOR: `get_MIE_file` gains an optional parameter, `join_with`, and `run_sparql` cuts results over 10 MB. Existing calls
+still work.
+
 ### Fixed
 - **`run_sparql` no longer returns results of any size.** A query for two PDB entries came back as 1,000,000 rows
   (162 MB) and ended the client's session. Over 10 MB, only the first rows (at most 100) are now returned, with the
@@ -4545,7 +4551,8 @@ their own file. No tool-surface change; the served MIE/guide content is correcte
 _MIE database onboarding and revisions land continuously and are summarised per
 release above; see git history for the full detail._
 
-[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.40.0...HEAD
+[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.41.0...HEAD
+[2.41.0]: https://github.com/dbcls/togomcp/compare/v2.40.0...v2.41.0
 [2.40.0]: https://github.com/dbcls/togomcp/compare/v2.39.0...v2.40.0
 [2.39.0]: https://github.com/dbcls/togomcp/compare/v2.38.1...v2.39.0
 [2.38.1]: https://github.com/dbcls/togomcp/compare/v2.38.0...v2.38.1
