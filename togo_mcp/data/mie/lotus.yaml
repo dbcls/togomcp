@@ -17,23 +17,23 @@ graphs:
   co_hosted:
     "rdfportal.org/ontology/taxonomy": >
       Join target for identifiers.org/taxonomy IRIs: names and the rdfs:subClassOf hierarchy (example xdb_taxonomy_subtree).
-    "rdfportal.org/dataset/microbedbjp": >
-      Re-declares the same taxonomy IRIs with a copy of their labels and hierarchy, which inflates an unpinned taxonomy
-      join ×1.95 (gotcha pin_taxonomy_join).
+    "rdfportal.org/dataset/{microbedbjp,mbgd}": >
+      Each re-declares the same taxonomy IRIs with a copy of their labels and hierarchy (the mbgd copy appeared after
+      2026-11-10), which inflates an unpinned taxonomy join ×2.95 (gotcha pin_taxonomy_join).
     "rdfportal.org/dataset/massbank": >
       Join target by InChIKey, but MassBank stores the key as an IRI (example xdb_massbank_spectra).
     "rdfportal.org/dataset/togoid/relation/*": >
       Join target for ChEBI and other IDs through identifiers.org/inchikey IRIs (example xdb_chebi).
     probed_clean: >
-      2g probe run 2026-10-30, all predicates unbound: 6 compound, taxon, reference, journal and occurrence IRIs have
+      2g probe run 2026-10-30 (class check repeated 2026-12-29), all predicates unbound: 6 compound, taxon, reference, journal and occurrence IRIs have
       triples only in dataset/lotus. schema:MolecularEntity, dwc:Taxon and dcterms:BibliographicResource are typed only there.
 
-entity_counts:                    # each COUNT(DISTINCT) pinned to dataset/lotus, 2026-10-30
+entity_counts:                    # each COUNT(DISTINCT) pinned to dataset/lotus, 2026-12-29
   occurrences: 672413             # one structure + organism + reference triple
   structures: 227256
   taxa: 37486
   references: 91426
-  coverage: "PubChem CID 222,926 structures (98.1%); NPClassifier pathway 220,625 (97.1%); compound label 220,269 (96.9%); NCBI taxon 29,245 taxa (78.0%); PMID 43,077 references (47.1%)"
+  coverage: "PubChem CID 222,926 structures (98.1%); NPClassifier pathway 220,625 (97.1%); compound label 220,269 (96.9%); NCBI taxon 29,234 taxa (78.0%); PMID 43,077 references (47.1%)"
 
 global_gotchas:
   - id: literal_forms
@@ -62,16 +62,16 @@ global_gotchas:
 
   - id: pin_taxonomy_join
     say: >
-      Pin ontology/taxonomy when following an identifiers.org/taxonomy link. Left unpinned, microbedbjp supplies a second copy
-      of each label: 339 rows against 174 for one plant family (×1.95), with no error. Do the same for rdfs:subClassOf.
+      Pin ontology/taxonomy when following an identifiers.org/taxonomy link. Left unpinned, microbedbjp and mbgd each supply
+      another copy of each label: 513 rows against 174 for one plant family (×2.95), with no error. Do the same for rdfs:subClassOf.
     check:
       kind: ratio
-      date: "2026-10-30"
+      date: "2026-12-29"
       unpinned: |
         SELECT (COUNT(*) AS ?n) WHERE { GRAPH <http://rdfportal.org/dataset/lotus> { ?t a <http://rs.tdwg.org/dwc/terms/Taxon> ; <http://rs.tdwg.org/dwc/terms/family> "Papaveraceae" ; rdfs:seeAlso ?x . FILTER(STRSTARTS(STR(?x),"http://identifiers.org/taxonomy/")) } ?x rdfs:label ?l }
       pinned: |
         SELECT (COUNT(*) AS ?n) WHERE { GRAPH <http://rdfportal.org/dataset/lotus> { ?t a <http://rs.tdwg.org/dwc/terms/Taxon> ; <http://rs.tdwg.org/dwc/terms/family> "Papaveraceae" ; rdfs:seeAlso ?x . FILTER(STRSTARTS(STR(?x),"http://identifiers.org/taxonomy/")) } GRAPH <http://rdfportal.org/ontology/taxonomy> { ?x rdfs:label ?l } }
-      expect: {ratio: 1.95, tolerance: 0.05}
+      expect: {ratio: 2.95, tolerance: 0.05}
 
 examples:
   - id: structure_by_inchikey
@@ -357,7 +357,7 @@ examples:
         }
       }
       GROUP BY ?clade
-    verified: {row_count: 1, has_values: ["Papaver", 30, 310], date: "2026-10-30"}
+    verified: {row_count: 1, has_values: ["Papaver", 29, 310], date: "2026-12-29"}
     teaches: "rdfs:seeAlso on a taxon includes the identifiers.org/taxonomy IRI that ontology/taxonomy uses, so the join needs no string work. It reaches only taxa with an NCBI ID (78.0%)."
 
   - id: xdb_massbank_spectra

@@ -42,7 +42,7 @@ graphs:
     pubchem/{synonym,inchikey,descriptor/*}: >
       INFLATION, the severest measured here. These graphs hang MORE sio:SIO_000008
       attributes off the SAME pubchem/compound/CID* IRIs, so an unpinned attribute walk
-      returns x30.125 (723 vs 24 for CID2244) — every row well-formed, so DISTINCT does
+      returns x31.75 (762 vs 24 for CID2244) — every row well-formed, so DISTINCT does
       not help. FIX = pin <http://rdf.ncbi.nlm.nih.gov/pubchem/compound>.
     id.nlm.nih.gov/mesh: >
       JOIN target, not an inflation source — MeSH headings, disjoint IRIs from every
@@ -54,10 +54,10 @@ graphs:
       declared. void:distinctSubjects does NOT agree with a live COUNT(DISTINCT ?s) — use
       void:triples, measure subjects yourself.
 
-entity_counts:                        # all re-measured 2026-11-04, COUNT(DISTINCT) + graph-pinned
+entity_counts:                        # all re-measured 2026-12-29, COUNT(DISTINCT) + graph-pinned
   named_graphs: 42                    # live COUNT(DISTINCT ?g) = void sd:name count
   structure_indexed_datasets: 9       # datasets the sachem index spans (see agg_substructure_by_dataset)
-  triples_total: 43970917580          # sum of void:triples over all 42 graphs
+  triples_total: 43985732614          # sum of void:triples over all 42 graphs
   chebi_classes: 238150               # owl:Class in the chebi graph
   chembl_small_molecules: 1920259     # cco:SmallMolecule in the chembl graph
   pdbccd_ligands: 50627               # subjects with sio:SIO_000008 in the pdb-ccd graph
@@ -70,12 +70,12 @@ global_gotchas:
       This endpoint declares sd:UnionDefaultGraph: a triple pattern with NO GRAPH clause
       matches the UNION of all 42 graphs. Because the co-hosted graphs hang extra
       attributes off the SAME compound IRIs, an unpinned attribute walk on PubChem CID2244
-      returns 723 rows where the pinned one returns 24 (x30.125) — in under a second, with
+      returns 762 rows where the pinned one returns 24 (x31.75) — in under a second, with
       every row well-formed, so neither an error nor DISTINCT will reveal it. FIX = always
       GRAPH-pin (or FROM) the dataset graph you actually mean.
     check:
       kind: ratio
-      date: "2026-09-14"
+      date: "2026-12-29"
       unpinned: |
         PREFIX sio: <http://semanticscience.org/resource/>
         SELECT (COUNT(*) AS ?n) WHERE {
@@ -87,7 +87,7 @@ global_gotchas:
           GRAPH <http://rdf.ncbi.nlm.nih.gov/pubchem/compound> {
             <http://rdf.ncbi.nlm.nih.gov/pubchem/compound/CID2244> sio:SIO_000008 ?a }
         }
-      expect: {ratio: 30.125, tolerance: 0.05}
+      expect: {ratio: 31.75, tolerance: 0.05}
 
   - id: similarity_search_result_node
     say: >
@@ -195,8 +195,8 @@ examples:
       SELECT ?compound WHERE {
         ?compound sachem:exactSearch [ sachem:query "CC(=O)Oc1ccccc1C(=O)O" ] .
       }
-    verified: {row_count: 60, date: "2026-09-14",
-               note: "CID2244, CHEMBL25, CHEBI_15365, wd:Q18216, MM00080, pdb-ccd AIN + 52 MoNA + 1 ISDB + 1 DrugBank"}
+    verified: {row_count: 59, date: "2026-12-29",
+               note: "CID2244, CHEMBL25, CHEBI_15365, wd:Q18216, MM00080, pdb-ccd AIN + 52 MoNA + 1 DrugBank"}
     teaches: "sachem:exactSearch binds the compound IRI DIRECTLY (no result node) and spans all 9 datasets at once — this is a structure-keyed identifier crosswalk, and it needs no xref predicate, no TogoID call and no name matching."
     traps_avoided:
       - "This is the ONLY identifier bridge that works for a molecule you have as a drawing rather than as an ID. Do not reach for rdfs:seeAlso first: the datasets cross-reference each other only patchily, whereas every one of them is in the structure index."
@@ -333,8 +333,8 @@ examples:
         ?compound sachem:substructureSearch [ sachem:query "O=C(Nc1ccccc1)c1ccccc1" ] .
         BIND(REPLACE(STR(?compound), "^(.*/)[^/]+$", "$1") AS ?dataset)
       } GROUP BY ?dataset ORDER BY DESC(?hits)
-    verified: {row_count: 9, date: "2026-11-04",
-               note: "pubchem 1562650, chembl 58921, mona 15217, wikidata 8979, isdb 7584, chebi 1680, pdb-ccd 659, molmedb 554, drugbank 156 (1,656,400 total)"}
+    verified: {row_count: 9, date: "2026-12-29",
+               note: "pubchem 1564683, chembl 58921, mona 15217, wikidata 8979, isdb 7584, chebi 1680, pdb-ccd 659, molmedb 554, drugbank 156 (1,658,433 total)"}
     teaches: "Bucketing the hit IRI by namespace is how you see WHICH datasets the structure index actually spans — nine of them — and it doubles as the un-inflated per-dataset total because the sachem index returns each compound once."
     traps_avoided:
       - "COUNT(DISTINCT) here is honest without a GRAPH pin ONLY because sachem hits come from the procedural index rather than from graph matching. The moment you join anything off ?compound, the union-default-graph rule applies again and you must pin."
@@ -440,7 +440,7 @@ examples:
     teaches: "Structure search hands you the ChEMBL molecule IRI, and chembl:hasActivity fans out to its measurements — each activity carrying standardType / standardValue / standardUnits plus a chembl:hasAssay back-link."
     traps_avoided:
       - "chembl:standardValue is meaningless without chembl:standardUnits, and ORDER BY ?value mixes them: this very result sorts 11.2 ug.mL-1 ABOVE 100.0 nM, i.e. it puts a ~1000x weaker measurement first. FIX = filter to one unit before ranking potency."
-      - say: "standardValue is NOT present on every activity — 3,198 of CHEMBL25's 4,073 activities have one (78.5%). Asserting it as a plain triple (as here) therefore DROPS the remaining 875; wrap it in OPTIONAL when you need full coverage rather than a ranked list."
+      - say: "standardValue is NOT present on every activity — 3,209 of CHEMBL25's 4,087 activities have one (78.5%). Asserting it as a plain triple (as here) therefore DROPS the remaining 878; wrap it in OPTIONAL when you need full coverage rather than a ranked list."
         check:
           kind: ratio
           date: "2026-09-14"

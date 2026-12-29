@@ -1,6 +1,6 @@
 # MIE v3 — Ensembl. Agent-authored 2026-07-22 on `mie-redesign`.
 # Format: togo_mcp/data/docs/MIE_v3_spec.md. Every verified count/result re-run live on the ensembl
-# (EBI) endpoint 2026-07-22. Enumeration-audit tier: B/C — the has_biotype / has_transcript_flag
+# (EBI) endpoint 2026-07-22, and again 2026-12-29 after the data moved to release 116. Enumeration-audit tier: B/C — the has_biotype / has_transcript_flag
 # set-level route is first-class in v2 and CARRIED here (examples enum_biotype + enum_transcript_flag),
 # with the load-bearing GRAPH-pin caveat kept attached (grch37 + expressionatlas 3x/2x inflation).
 # Byte count vs the v2 file it replaces (spec §5 item 7): v2 togo_mcp/data/mie/ensembl.yaml = 40,254 bytes;
@@ -23,8 +23,7 @@ discovery:
 # ── provenance + database-wide truths (get_MIE_file only) ──
 endpoint: https://rdfportal.org/ebi/sparql   # the EBI endpoint (also hosts ChEMBL/ChEBI/Reactome/AMRPortal)
 base_uri: http://rdf.ebi.ac.uk/resource/ensembl/
-# Data version: Ensembl Release 115 (the release number is baked into the chromosome IRI:
-#   http://rdf.ebi.ac.uk/resource/ensembl/115/homo_sapiens/GRCh38/17 — confirmed live 2026-07-22).
+# Data version: Ensembl Release 116 (seen in the chromosome IRIs, 2026-12-29).
 graphs:
   primary: http://rdfportal.org/dataset/ensembl   # GRCh38 + all species; the default pin target for vertebrate work
   supporting:                                       # same-DB Ensembl graphs — pin the one that matches your division
@@ -34,41 +33,55 @@ graphs:
     - ensembl_plants
     - ensembl_protists
     - ensembl-glossary      # rdfs:label + IAO_0000115 definitions for the ENSGLOSSARY_* biotype/flag IRIs (gotcha glossary_labels_graph)
-    - ensembl_taxonomy      # maps Ensembl species IRIs → NCBI Taxonomy via skos:relatedMatch (~1268 entries; see id_join_map)
+    - ensembl_taxonomy      # maps Ensembl species IRIs → NCBI Taxonomy via skos:relatedMatch (1,275 species; see id_join_map)
     - ensembl_ontology      # 19 OWL feature classes; rarely needed for data queries
     - ensembl_grch37        # legacy human assembly — RE-DECLARES the SAME human ENSG* IRIs with its own label/identifier → INFLATION (gotcha graph_pin_inflation), HUMAN ONLY
   co_hosted:                # datasets sharing the ebi endpoint (NOT Ensembl-owned)
     expressionatlas: >
       RE-DECLARES the SAME Ensembl gene IRIs (ENSG*/ENSMUSG*) with its own rdfs:label + dcterms:identifier —
-      349,742 gene IRIs overlap by label, ALL species (human AND mouse). The widest inflation source on the
+      301,260 Ensembl gene IRIs carry a label there (2026-12-29), ALL species (human AND mouse). The widest inflation source on the
       endpoint (gotcha graph_pin_inflation). IRI namespace http://rdf.ebi.ac.uk/dataset/expressionatlas.
     chembl:   "join target: Ensembl rdfs:seeAlso UniProt IRI == ChEMBL cco:hasTargetComponent/skos:exactMatch UniProt IRI (example xdb_chembl). GRAPH <http://rdf.ebi.ac.uk/dataset/chembl>."
     chebi:    "compound ontology on the same endpoint; reachable by GRAPH-pin for downstream ChEMBL/Reactome joins."
     reactome: "pathways; Ensembl genes/proteins carry rdfs:seeAlso identifiers.org/reactome/ (direct IRI match)."
     amrportal: "AMR data on the same endpoint; join target only."
 
-entity_counts:                     # COUNT(DISTINCT), graph-pinned to <dataset/ensembl>, HUMAN — verified 2026-07-22
-  human_genes:            87693
-  human_transcripts:      535380   # via ?t so:transcribed_from (a human gene) — transcripts carry NO species IRI (gotcha species_iri)
-  human_proteins:         247155   # translated transcripts (46.2% of transcripts encode a protein)
-  human_protein_coding_genes: 23262   # biotype ENSGLOSSARY_0000026
-  human_lncrna_genes:     36490    # biotype ENSGLOSSARY_0000028 — the single largest biotype
-  mane_select_transcripts: 19338   # transcript flag ENSGLOSSARY_0000365 (human-only concept)
-  genes_with_uniprot_xref: 24347   # 27.8% of human genes — the ceiling on Ensembl↔UniProt/ChEMBL integration
-  bacteria_genes: 124639741        # ensembl_bacteria whole-division COUNT — 1.7s, verified 2026-08-26
+entity_counts:                     # COUNT(DISTINCT), graph-pinned to <dataset/ensembl>, HUMAN — verified 2026-12-29 (release 116)
+  human_genes:            87735
+  human_transcripts:      672310   # via ?t so:transcribed_from (a human gene) — transcripts carry NO species IRI (gotcha species_iri)
+  human_proteins:         384048   # 57.1% of transcripts encode a protein
+  human_protein_coding_genes: 23272   # biotype ENSGLOSSARY_0000026
+  human_lncrna_genes:     36476    # biotype ENSGLOSSARY_0000028 — the single largest biotype
+  mane_select_transcripts: 19363   # transcript flag ENSGLOSSARY_0000365 (human-only concept)
+  genes_with_uniprot_xref: 24358   # 27.8% of human genes — the ceiling on Ensembl↔UniProt/ChEMBL integration
+  bacteria_genes: 124639741        # ensembl_bacteria whole-division COUNT — 1-2s, verified 2026-12-29
   nonvert_note: "Whole-division gene counts are CHEAP, not impossible — this note said they time out until 2026-08-26. Bacteria = 124,639,741 in 1.7s. Species-scope for relevance, not feasibility (gotcha nonvert_timeout)."
 
 global_gotchas:                    # the few that bite ANY query on this DB — verified 2026-07-22
   - id: graph_pin_inflation
     say: >
       #1 CAUSE OF WRONG COUNTS. Two co-tenants RE-DECLARE the SAME human/mouse gene IRIs with their own
-      rdfs:label + dcterms:identifier: expressionatlas (349,742 IRIs, ALL species) and ensembl_grch37
-      (53,636 IRIs, HUMAN only). An UNPINNED query multiplies rows — MEASURED 2026-07-22 on
+      rdfs:label + dcterms:identifier: expressionatlas (301,260 IRIs, ALL species) and ensembl_grch37
+      (53,627 IRIs, HUMAN only). An UNPINNED query multiplies rows — MEASURED 2026-12-29 on
       `?g a terms:EnsemblGene ; rdfs:label ?l` over 5 human genes: unpinned = 15 rows vs pinned = 5 (×3);
       5 mouse genes = 10 vs 5 (×2, grch37 is human-only). FIX: pin GRAPH <http://rdfportal.org/dataset/ensembl>
       (or FROM) around EVERY leg that touches a label/identifier, not just the type leg — grch37 does NOT
       re-use terms:EnsemblGene as its rdf:type, so `a terms:EnsemblGene` does NOT protect you. COUNT(DISTINCT
       ?gene) hides it for a gene count but NOT for any aggregate over ?label / SUM / AVG / GROUP_CONCAT.
+    check:
+      kind: ratio
+      date: "2026-12-29"
+      unpinned: |
+        PREFIX terms: <http://rdf.ebi.ac.uk/terms/ensembl/>
+        SELECT (COUNT(*) AS ?n) WHERE {
+          VALUES ?g { <http://rdf.ebi.ac.uk/resource/ensembl/ENSG00000012048> <http://rdf.ebi.ac.uk/resource/ensembl/ENSG00000141510> <http://rdf.ebi.ac.uk/resource/ensembl/ENSG00000139618> }
+          ?g a terms:EnsemblGene ; rdfs:label ?l }
+      pinned: |
+        PREFIX terms: <http://rdf.ebi.ac.uk/terms/ensembl/>
+        SELECT (COUNT(*) AS ?n) WHERE { GRAPH <http://rdfportal.org/dataset/ensembl> {
+          VALUES ?g { <http://rdf.ebi.ac.uk/resource/ensembl/ENSG00000012048> <http://rdf.ebi.ac.uk/resource/ensembl/ENSG00000141510> <http://rdf.ebi.ac.uk/resource/ensembl/ENSG00000139618> }
+          ?g a terms:EnsemblGene ; rdfs:label ?l } }
+      expect: {ratio: 3.0, tolerance: 0.02}
   - id: species_iri
     say: >
       Ensembl uses its OWN species IRIs, NOT NCBI Taxonomy — `obo:RO_0002162 <http://identifiers.org/taxonomy/9606>`
@@ -120,7 +133,7 @@ examples:
                 <http://purl.obolibrary.org/obo/RO_0002162> <http://ensembl.org/Homo_sapiens> .
         }
       }
-    verified: {row_count: 1, has_values: ["BRCA1", "ENSGLOSSARY_0000026"], label: "BRCA1", biotype: "ENSGLOSSARY_0000026 (protein_coding)", date: "2026-07-22"}
+    verified: {row_count: 1, has_values: ["BRCA1", "ENSGLOSSARY_0000026"], label: "BRCA1", biotype: "ENSGLOSSARY_0000026 (protein_coding)", date: "2026-12-29"}
     teaches: "dcterms:identifier holds the bare accession (ENSG…/ENST…/ENSP…); rdfs:label is the gene symbol; terms:has_biotype is an IRI (resolve its label in ensembl-glossary)."
 
   - id: enum_biotype
@@ -138,7 +151,7 @@ examples:
                 <http://purl.obolibrary.org/obo/RO_0002162> <http://ensembl.org/Homo_sapiens> .
         }
       }
-    verified: {n: 23262, date: "2026-07-22"}
+    verified: {n: 23272, date: "2026-12-29"}
     teaches: "To enumerate 'ALL genes of biotype X', filter terms:has_biotype by the biotype IRI — the PRIMARY set-level route (exact + index-fast). Do NOT text-match a biotype label: labels live in a separate graph and text search silently mis- or under-counts."
     traps_avoided:
       - "MUST graph-pin: unpinned, the co-hosted expressionatlas + ensembl_grch37 re-declare each human gene IRI, inflating a label/row aggregate ~3× (gotcha graph_pin_inflation). This count uses COUNT(DISTINCT ?gene) AND the GRAPH pin — the pin is what protects any downstream ?label/SUM aggregate that DISTINCT alone cannot."
@@ -158,14 +171,14 @@ examples:
                       terms:has_transcript_flag <http://ensembl.org/glossary/ENSGLOSSARY_0000365> .
         }
       }
-    verified: {n: 19338, date: "2026-07-22"}
+    verified: {n: 19363, date: "2026-12-29"}
     teaches: "Transcript quality is a controlled flag set: terms:has_transcript_flag → ENSGLOSSARY_* IRI. This is the set-level route for 'all MANE Select / canonical / APPRIS-P1 transcripts'. MANE Select is human-only, so no species filter is needed here; for a species-scoped flag count, join via so:transcribed_from a species-filtered gene (transcripts carry no species IRI — gotcha species_iri)."
     traps_avoided:
-      - "canonical (ENSGLOSSARY_0000023) is exactly 1 per gene (= the gene total, 87,693 human), NOT a quality signal like MANE Select — do not treat 'canonical' as 'best/reviewed'."
-      - say: "Keep `?transcript a terms:EnsemblTranscript`. The versioned node (terms:VersionedTranscript, e.g. ENST00000000233.10) carries the same has_transcript_flag, so an untyped flag count is ×2 (38,676 vs 19,338)."
+      - "canonical (ENSGLOSSARY_0000023) is exactly 1 per gene (= the gene total, 87,735 human), NOT a quality signal like MANE Select — do not treat 'canonical' as 'best/reviewed'."
+      - say: "Keep `?transcript a terms:EnsemblTranscript`. The versioned node (terms:VersionedTranscript, e.g. ENST00000000233.10) carries the same has_transcript_flag, so an untyped flag count is ×2 (38,726 vs 19,363)."
         check:
           kind: ratio
-          date: "2026-11-27"
+          date: "2026-12-29"
           unpinned: |
             PREFIX terms: <http://rdf.ebi.ac.uk/terms/ensembl/>
             SELECT (COUNT(*) AS ?n) WHERE { GRAPH <http://rdfportal.org/dataset/ensembl> { ?t terms:has_transcript_flag <http://ensembl.org/glossary/ENSGLOSSARY_0000365> } }
@@ -173,10 +186,10 @@ examples:
             PREFIX terms: <http://rdf.ebi.ac.uk/terms/ensembl/>
             SELECT (COUNT(DISTINCT ?t) AS ?n) WHERE { GRAPH <http://rdfportal.org/dataset/ensembl> { ?t a terms:EnsemblTranscript ; terms:has_transcript_flag <http://ensembl.org/glossary/ENSGLOSSARY_0000365> } }
           expect: {ratio: 2.0, tolerance: 0.02}
-      - say: "Versioned transcript nodes exist ONLY for MANE transcripts (19,404 = 19,338 MANE Select + 66 MANE Plus Clinical, ENSGLOSSARY_0000375). Never construct a .N IRI for any other transcript — it returns 0 rows; use the unversioned IRI."
+      - say: "Versioned transcript nodes exist ONLY for MANE transcripts (19,437 = 19,363 MANE Select + 74 MANE Plus Clinical, ENSGLOSSARY_0000375). Never construct a .N IRI for any other transcript — it returns 0 rows; use the unversioned IRI."
         check:
           kind: zero_rows
-          date: "2026-11-27"
+          date: "2026-12-29"
           query: |
             PREFIX terms: <http://rdf.ebi.ac.uk/terms/ensembl/>
             SELECT ?t WHERE { GRAPH <http://rdfportal.org/dataset/ensembl> {
@@ -199,11 +212,11 @@ examples:
         }
       }
       GROUP BY ?biotype ORDER BY DESC(?count)
-    verified: {row_count: 39, has_values: [36490, 23262], top: "lncRNA_0000028: 36490, protein_coding_0000026: 23262, processed_pseudogene_0000048: 10234", biotype_iris: 39, sum_equals: 87693, date: "2026-09-14"}
-    teaches: "GROUP BY terms:has_biotype yields all 39 human biotype IRIs; the counts SUM to the whole-genome gene total (87,693). Use the returned IRIs directly as filters in enum_biotype-style queries — never guess biotype IRIs from labels."
+    verified: {row_count: 39, has_values: [36476, 23272], top: "lncRNA_0000028: 36476, protein_coding_0000026: 23272, processed_pseudogene_0000048: 10231", biotype_iris: 39, sum_equals: 87735, date: "2026-12-29"}
+    teaches: "GROUP BY terms:has_biotype yields all 39 human biotype IRIs; the counts SUM to the whole-genome gene total (87,735). Use the returned IRIs directly as filters in enum_biotype-style queries — never guess biotype IRIs from labels."
 
   - id: mane_on_chromosome
-    intent: combine biotype + quality-flag + chromosome + species IRIs (the precise multi-filter idiom)
+    intent: combine biotype + quality-flag + chromosome IRIs (the precise multi-filter idiom)
     question: "Which protein-coding genes on human chromosome 17 have a MANE Select transcript?"
     complexity: intermediate
     sparql: |
@@ -213,19 +226,27 @@ examples:
       WHERE {
         GRAPH <http://rdfportal.org/dataset/ensembl> {
           ?gene a terms:EnsemblGene ;
+                terms:has_biotype <http://ensembl.org/glossary/ENSGLOSSARY_0000026> ;
                 rdfs:label ?gene_label ;
-                <http://purl.obolibrary.org/obo/RO_0002162> <http://ensembl.org/Homo_sapiens> ;
-                so:part_of <http://rdf.ebi.ac.uk/resource/ensembl/115/homo_sapiens/GRCh38/17> .
+                so:part_of <http://identifiers.org/hco/17/GRCh38> .   # human chromosome, no release number
           ?transcript so:transcribed_from ?gene ;
                       dcterms:identifier ?transcript_id ;
                       terms:has_transcript_flag <http://ensembl.org/glossary/ENSGLOSSARY_0000365> .
         }
       }
+      ORDER BY ?gene_label
       LIMIT 10
-    verified: {min_rows: 10, date: "2026-07-22", first_row: "MAP2K6 → ENST00000590474"}
-    teaches: "so:part_of takes a full chromosome IRI; so:transcribed_from links transcript→gene. Stack structured IRI filters (species + chromosome + flag) rather than text-matching any of them."
+    verified: {min_rows: 10, has_values: ["AANAT", "ENST00000392492"], total_rows: "1,134 without the LIMIT", date: "2026-12-29"}
+    teaches: "A gene on a human chromosome carries so:part_of → identifiers.org/hco/{1-22,X,Y,MT}/GRCh38, which is also the human filter; so:transcribed_from links transcript→gene. Stack IRI filters (biotype + chromosome + flag) rather than text-matching any of them."
     traps_avoided:
-      - "The chromosome IRI embeds the release number: .../ensembl/115/homo_sapiens/GRCh38/17. '115' changes each Ensembl release — discover it live (e.g. from a gene's so:part_of) rather than hardcoding a stale version."
+      - say: "Do not write Ensembl's own chromosome IRI (.../ensembl/<release>/homo_sapiens/GRCh38/17): the release number changes with every data load, and an old one returns 0 rows with no error (115 stopped matching when 116 was loaded). The hco IRI selects the same genes (chr 17: 3,793 either way)."
+        check:
+          kind: zero_rows
+          date: "2026-12-29"
+          query: |
+            PREFIX so: <http://purl.obolibrary.org/obo/so#>
+            SELECT ?g WHERE { GRAPH <http://rdfportal.org/dataset/ensembl> { ?g so:part_of <http://rdf.ebi.ac.uk/resource/ensembl/115/homo_sapiens/GRCh38/17> } } LIMIT 1
+      - "hco IRIs exist for human only. For another species bind the chromosome and match its tail: `?gene so:part_of ?chr . FILTER(STRENDS(STR(?chr), \"/mus_musculus/GRCm39/5\"))`, together with the species filter (mouse chr 5: 4,737 genes)."
 
   - id: gene_transcript_protein
     intent: traverse Gene→Transcript→Protein and pull the UniProt xref (the central-dogma join)
@@ -249,7 +270,7 @@ examples:
         }
       }
       LIMIT 10
-    verified: {min_rows: 10, date: "2026-07-22", canonical_uniprot: "P38398", note: "one transcript can map to multiple UniProt (canonical P38398 + TrEMBL isoforms)"}
+    verified: {min_rows: 10, date: "2026-12-29", canonical_uniprot: "P38398", note: "one transcript can map to multiple UniProt (canonical P38398 + TrEMBL isoforms)"}
     teaches: "Protein reaches UniProt via rdfs:seeAlso, prefix-filtered to purl.uniprot.org/uniprot/. Only ~27.8% of human genes have a UniProt xref — this is the coverage ceiling for any Ensembl→UniProt→ChEMBL chain."
 
   - id: gene_coordinates_faldo
@@ -275,11 +296,11 @@ examples:
           FILTER(CONTAINS(STR(?chr), "/GRCh38/"))
         }
       }
-    verified: {row_count: 1, has_values: [43044292, 43170245], chr: "…/115/homo_sapiens/GRCh38/17", start: 43044292, end: 43170245, strand: "-", date: "2026-07-22"}
+    verified: {row_count: 1, has_values: [43044292, 43170245], chr: "…/116/homo_sapiens/GRCh38/17", start: 43044292, end: 43170245, strand: "-", date: "2026-12-29"}
     teaches: "Coordinates are FALDO: faldo:location → faldo:begin/end → faldo:position; strand comes from the position's rdf:type (Forward/ReverseStrandPosition)."
     traps_avoided:
       - "FALDO positions are DUAL-typed (ExactPosition + a StrandPosition) — without FILTER(?strand_type IN (faldo:ForwardStrandPosition, faldo:ReverseStrandPosition)) every row DOUBLES silently."
-      - "A gene's so:part_of / FALDO also returns LRG (Locus Reference Genomic) entries with different coordinates. FILTER(CONTAINS(STR(?chr), \"/GRCh38/\")) restricts to the canonical assembly."
+      - "A gene's so:part_of / FALDO also returns LRG (Locus Reference Genomic) entries with different coordinates. FILTER(CONTAINS(STR(?chr), \"/GRCh38/\")) restricts to the canonical assembly; its trailing slash also drops the second so:part_of value (identifiers.org/hco/17/GRCh38), which would double the row."
 
   - id: nonvertebrate_metazoa
     intent: same schema in a non-vertebrate division — only the graph + species subdomain change
@@ -298,7 +319,7 @@ examples:
         }
       }
       LIMIT 5
-    verified: {min_rows: 5, date: "2026-07-22", first_row: "FBgn0000116 Argk1"}
+    verified: {min_rows: 5, date: "2026-12-29", sample_row: "FBgn0011758 B-H1"}
     teaches: "Non-vertebrate divisions use the SAME predicates/biotype IRIs; switch the GRAPH (ensembl_metazoa/_plants/_fungi/_bacteria/_protists) AND the species subdomain ({division}.ensembl.org/Species). The species filter is MANDATORY here (gotcha nonvert_timeout)."
 
   - id: xdb_chembl
@@ -327,7 +348,7 @@ examples:
         }
       }
       LIMIT 15
-    verified: {min_rows: 15, date: "2026-07-22", first_row: "KMO → CHEMBL2145 (Kynurenine 3-monooxygenase)"}
+    verified: {min_rows: 15, date: "2026-12-29", sample_row: "HTR2C → CHEMBL225 (5-hydroxytryptamine receptor 2C)"}
     teaches: "Ensembl and ChEMBL are co-hosted on the ebi endpoint: Ensembl's rdfs:seeAlso UniProt IRI is the SAME IRI as ChEMBL's cco:hasTargetComponent/skos:exactMatch target — a direct GRAPH join, no text search and no TogoID bridge."
     traps_avoided:
       - "The bridge is UniProt: coverage is capped at the ~27.8% of human genes that carry a UniProt xref, so this join can never span the whole genome."
@@ -347,15 +368,15 @@ id_join_map:
   same_endpoint_joins:            # co-hosted on the ebi endpoint — direct GRAPH join, NO TogoID
     chembl:   "Ensembl rdfs:seeAlso UniProt IRI == ChEMBL cco:hasTargetComponent/skos:exactMatch UniProt IRI (example xdb_chembl)"
     reactome: "Ensembl rdfs:seeAlso → identifiers.org/reactome/R-… (direct IRI match to the reactome graph)"
-    ncbi_taxonomy: "GRAPH <ensembl_taxonomy>: <http://ensembl.org/{Species}> skos:relatedMatch → identifiers.org/taxonomy/N (the ONLY bridge from Ensembl's own species IRI to a NCBI taxid; ~1268 species)"
+    ncbi_taxonomy: "GRAPH <ensembl_taxonomy>: <http://ensembl.org/{Species}> skos:relatedMatch → identifiers.org/taxonomy/N (the ONLY bridge from Ensembl's own species IRI to a NCBI taxid; 1,275 species)"
   xrefs:                          # outbound rdfs:seeAlso, prefix-filtered; coverage of human genes
-    uniprot:  "gene/protein rdfs:seeAlso → purl.uniprot.org/uniprot/ (24,347 human genes = 27.8%)"
+    uniprot:  "gene/protein rdfs:seeAlso → purl.uniprot.org/uniprot/ (24,358 human genes = 27.8%)"
     hgnc:     "gene rdfs:seeAlso → identifiers.org/hgnc/HGNC:N"
     ncbigene: "gene rdfs:seeAlso → identifiers.org/ncbigene/N"
-    omim:     "gene rdfs:seeAlso → identifiers.org/omim/N"
+    omim:     "gene rdfs:seeAlso → identifiers.org/mim/N"
     pdb:      "protein rdfs:seeAlso → identifiers.org/pdb/XXXX"
     go:       "transcript rdfs:seeAlso → obo/GO_ (molecular function/process/component)"
-    refseq:   "transcript rdfs:seeAlso → RefSeq accessions"
+    refseq:   "transcript rdfs:seeAlso → identifiers.org/refseq/ accessions"
   bridged_via_togoid:             # NOT co-hosted on ebi — route via togoid_convertId on the ENSG/ENST/ENSP accession
     - "Ensembl gene/transcript/protein ↔ other RDF Portal DBs (e.g. mogplus mouse variants, jpostdb, bgee on other endpoints) via togoid_convertId when no same-endpoint graph carries the link."
 

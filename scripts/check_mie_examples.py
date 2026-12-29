@@ -113,6 +113,7 @@ import argparse
 import csv
 import json
 import re
+import socket
 import sys
 import time
 import urllib.error
@@ -238,10 +239,28 @@ def walk_queries(node, path=""):
         for i, v in enumerate(node):
             yield from walk_queries(v, f"{path}[{i}]")
 
+# Hosts that refused a connection in this run: {netloc: reason}. Each further query to one would
+# wait out the full timeout. In 2026-12 a dead host (58 queries) cost the weekly sweep over four
+# hours, and it was cancelled at GitHub's six-hour limit two weeks in a row, reporting nothing.
+_UNREACHABLE = {}
+_PROBE_TIMEOUT_S = 15
+
+
+def _mark_if_unreachable(endpoint, reason):
+    """After a failed connection, try once more; if that fails too, skip the host from now on."""
+    url = urllib.parse.urlsplit(endpoint)
+    port = url.port or (443 if url.scheme == "https" else 80)
+    try:
+        socket.create_connection((url.hostname, port), timeout=_PROBE_TIMEOUT_S).close()
+    except OSError:
+        _UNREACHABLE[url.netloc] = str(reason)
+
 
 def run(endpoint, query, timeout):
     """Returns (bindings, error). `bindings` is a list of {var: value} string dicts; an ASK
     answer is returned as one row {"boolean": "true"|"false"}."""
+    if down := _UNREACHABLE.get(urllib.parse.urlsplit(endpoint).netloc):
+        return None, f"net: skipped, host unreachable ({down})"
     data = urllib.parse.urlencode({"query": query}).encode()
     req = urllib.request.Request(
         endpoint, data=data,
@@ -264,8 +283,11 @@ def run(endpoint, query, timeout):
         # query: TogoVar 406'd intermittently in 2026-10 and it read as an ERROR.
         prefix = "net" if e.code in (406, 408, 429, 500, 502, 503, 504) else f"HTTP {e.code}"
         return None, f"{prefix}: {detail}"
-    except (urllib.error.URLError, TimeoutError) as e:
-        return None, f"net: {getattr(e, 'reason', e)}"
+    except urllib.error.URLError as e:  # never connected; a slow answer is a TimeoutError
+        _mark_if_unreachable(endpoint, e.reason)
+        return None, f"net: {e.reason}"
+    except TimeoutError as e:
+        return None, f"net: {e}"
     except json.JSONDecodeError:
         return None, "non-JSON response"
     except Exception as e:  # noqa: BLE001

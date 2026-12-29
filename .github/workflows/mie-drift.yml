@@ -126,42 +126,57 @@ jobs:
           # killed the step — so the issue and report steps below never ran when there
           # was something to report (every drifting sweep from 2026-09-07 to 2026-10-05).
           set +e -uo pipefail
-          # Keep each checker's SUMMARY block (counts, DRIFT, NET-FAIL), not a `tail` of
-          # its output. The per-claim ✓/✗ lines print first and the summary last, and the
-          # gotcha checker ends with the un-checked-claims list (155 entries, warnings
-          # only): `tail -80` showed nothing but that list, so all 6 real claim drifts of
-          # the 2026-10-26 sweep (#276) were missing from the issue.
-          {
-            echo "## Example queries"
-            echo '```'
-            python scripts/check_mie_examples.py 2>&1 | sed -n '/^MIE EXAMPLE CHECK/,$p'
-            echo '```'
-            echo "## Join recipes"
-            echo '```'
-            python scripts/check_mie_examples.py --joins 2>&1 | sed -n '/^MIE EXAMPLE CHECK/,$p'
-            echo '```'
-            echo "## Falsifiable claims"
-            echo '```'
-            python scripts/check_mie_gotchas.py --all 2>&1 \
-              | awk '/^UN-CHECKED FALSIFIABLE CLAIMS/{exit} /^MIE GOTCHA CHECK/{on=1} on'
-            echo '```'
-            echo '<sub>Un-checked falsifiable claims are warnings, not drift, and are left out;'
-            echo 'list them with `python scripts/check_mie_gotchas.py --all --coverage-only`.</sub>'
-          } > report.md
-          # Re-run for the exit codes alone; the reports above already hold the detail.
-          python scripts/check_mie_examples.py >/dev/null 2>&1 && ex=0 || ex=$?
-          python scripts/check_mie_examples.py --joins >/dev/null 2>&1 && jx=0 || jx=$?
-          python scripts/check_mie_gotchas.py --all >/dev/null 2>&1 && gx=0 || gx=$?
-          echo "drift=$(( ex + jx + gx ))" >> "$GITHUB_OUTPUT"
+          # Each checker runs ONCE, for its report and its exit code, and its progress goes to
+          # the log. Each has a time limit: the job limit (6 h) cancels the whole job, so the
+          # issue step never ran and two sweeps (2026-12-21, -28) ended without a word.
+          export PYTHONUNBUFFERED=1
+          drift=0; incomplete=0
+          check() {  # check <title> <minutes> <summary heading> <script> [args]
+            local title=$1 minutes=$2 heading=$3; shift 3
+            timeout "${minutes}m" python "$@" 2>&1 | tee checker.log
+            local code=${PIPESTATUS[0]}
+            { echo "## $title"; echo '```'; } >> report.md
+            if grep -q "^$heading" checker.log; then
+              drift=$(( drift + code ))
+              # The SUMMARY block only, not a `tail`: the gotcha checker ends with the
+              # un-checked-claims list (155 warnings), which hid 6 real drifts on 2026-10-26.
+              awk -v h="$heading" '/^UN-CHECKED FALSIFIABLE CLAIMS/{exit} index($0, h) == 1{on=1} on' \
+                checker.log >> report.md
+            else
+              incomplete=1
+              {
+                echo "DID NOT FINISH (exit $code; 124 = stopped after $minutes minutes)."
+                echo "Problems up to that point, then the last lines:"
+                grep -E '^  (✗|⚠|!) ' checker.log
+                echo "..."
+                tail -n 5 checker.log
+              } >> report.md
+            fi
+            echo '```' >> report.md
+          }
+          : > report.md
+          check "Example queries" 120 "MIE EXAMPLE CHECK" scripts/check_mie_examples.py
+          check "Join recipes" 10 "MIE EXAMPLE CHECK" scripts/check_mie_examples.py --joins
+          check "Falsifiable claims" 180 "MIE GOTCHA CHECK" scripts/check_mie_gotchas.py --all
+          echo '<sub>Un-checked falsifiable claims are warnings, not drift, and are left out;' >> report.md
+          echo 'list them with `python scripts/check_mie_gotchas.py --all --coverage-only`.</sub>' >> report.md
+          echo "drift=$drift" >> "$GITHUB_OUTPUT"
+          echo "incomplete=$incomplete" >> "$GITHUB_OUTPUT"
 
       - name: Open or update the drift issue
-        if: steps.sweep.outputs.drift != '0'
+        if: steps.sweep.outputs.drift != '0' || steps.sweep.outputs.incomplete != '0'
         uses: actions/github-script@v9
+        env:
+          INCOMPLETE: ${{ steps.sweep.outputs.incomplete }}
         with:
           script: |
             const fs = require('fs');
             const body = [
-              'The weekly sweep found MIE content that the live endpoints no longer agree with.',
+              ...(process.env.INCOMPLETE !== '0' ? [
+                '**A checker did not finish**, so part of the corpus was not checked (see DID NOT FINISH below).',
+                '',
+              ] : []),
+              'The weekly sweep compares the MIE files with the live endpoints. DRIFT, ERROR and ZERO ROWS are disagreements.',
               '',
               'This is usually the DATA moving (an upstream release shifted a count), not a bad commit —',
               'so the fix is to re-measure, then update the prose AND the `check:` `expect`/`date`',
@@ -200,7 +215,9 @@ jobs:
 
       - name: Report
         run: |
-          if [ "${{ steps.sweep.outputs.drift }}" = "0" ]; then
+          if [ "${{ steps.sweep.outputs.incomplete }}" != "0" ]; then
+            echo "::warning::A checker did not finish — see the mie-drift issue."
+          elif [ "${{ steps.sweep.outputs.drift }}" = "0" ]; then
             echo "No drift: every example returned rows and every check: still holds."
           else
             echo "::warning::MIE drift detected — see the mie-drift issue."

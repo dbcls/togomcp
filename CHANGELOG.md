@@ -13,6 +13,32 @@ dominant client re-reads the schema each session. Only a removal/rename is MAJOR
 
 ## [Unreleased]
 
+## [2.41.1] - 2026-12-30
+
+PATCH: corrected MIE files, and a weekly check that finishes. No tool changes.
+
+### Fixed
+- **The weekly MIE drift sweep finishes again, and says so when it does not.** With RIKEN BRC's host down, each query to it
+  waited out its full timeout, and the sweeps of 2026-12-21 and -28 were cancelled at GitHub's six-hour limit without a
+  report. A host that refuses two connections is now skipped, each checker runs once instead of twice, and a checker that
+  is stopped or crashes is reported in the issue. `check_mie_gotchas.py` also no longer counts a failed connection as proof
+  that a query times out.
+- **Twelve MIE files match the endpoints again** (#342 and what turned up while fixing it): `ensembl`, `mco`, `taxonomy`,
+  `jpostdb`, `lipidmaps`, `lotus`, `fantabio`, `hco`, `idsm`, `jcm`, `nbrc`, `jogo`. Two causes account for most of it:
+  - The MBGD graphs on the `primary` endpoint have grown. They now repeat 3.0M taxonomy IRIs (since after 2026-11-10,
+    and no MIE said so) and hold about 199M FALDO regions, so queries without a `GRAPH` clause inflate more than the files said:
+    a JCM taxonomy join ×8.8 (was ×3.9), an unpinned FALDO region count ×121,000 (was ×45,000).
+  - jPOST was reloaded with 8.3M modifications instead of 12.5M, and TMT and other modifications no longer carry a name.
+    The example that ranks modifications grouped by name, so it would now see 2.7% of them; it groups by Unimod type.
+- Two statements in those files were wrong rather than old: an unpinned jPOST query returns the union of all graphs, not
+  zero rows, and 0.34% of NCBI taxa have a common name, not about 11%.
+- The Ensembl example for MANE transcripts on a chromosome no longer breaks at each release: it had the release number
+  in the chromosome's IRI.
+
+### Added
+- A specification for join recipes, `togo_mcp/data/docs/join_recipe_spec.md`: the keys, how to measure what a join loses,
+  and which pairs deserve a recipe. No recipe or tool changes.
+
 ## [2.41.0] - 2026-12-29
 <!-- whatsnew: 2026-12-29 | <code>get_MIE_file</code> can now explain how to join two databases: add <code>join_with</code> to get a tested route, the queries, and what the join loses. Three pairs to start: ChEMBL–UniProt, ChEMBL–MeSH and PDB–UniProt. -->
 
@@ -4551,7 +4577,8 @@ their own file. No tool-surface change; the served MIE/guide content is correcte
 _MIE database onboarding and revisions land continuously and are summarised per
 release above; see git history for the full detail._
 
-[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.41.0...HEAD
+[Unreleased]: https://github.com/dbcls/togomcp/compare/v2.41.1...HEAD
+[2.41.1]: https://github.com/dbcls/togomcp/compare/v2.41.0...v2.41.1
 [2.41.0]: https://github.com/dbcls/togomcp/compare/v2.40.0...v2.41.0
 [2.40.0]: https://github.com/dbcls/togomcp/compare/v2.39.0...v2.40.0
 [2.39.0]: https://github.com/dbcls/togomcp/compare/v2.38.1...v2.39.0

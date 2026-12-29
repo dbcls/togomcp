@@ -157,6 +157,9 @@ How to anchor stably and cross to other databases.
   `togoid_convertId` (NOT co-hosted). A DB whose joins are all intra-endpoint may
   have none.
 
+A pair may also have a join recipe in `togo_mcp/data/joins/`. Keep the route and IRI
+form here the same as in the recipe (SKILL.md 5f-2).
+
 ## The section list is closed
 
 The keys in spec §2 are the whole file. There is no separate shapes section, no

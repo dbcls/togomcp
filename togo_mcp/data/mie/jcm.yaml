@@ -33,15 +33,15 @@ graphs:
     ontology/taxonomy: >
       JOIN. NCBI scientificName / rank on the identifiers.org/taxonomy/N IRIs JCM links via mccv:MCCV_000023
       (example xdb_taxonomy). PIN it for the name leg.
-    microbedbjp: >
-      JOIN + TRAP. Re-declares every taxonomy predicate on the same identifiers.org/taxonomy/N IRIs (2g reverse
-      probe: scientificName, rank, label, subClassOf … in both graphs), supplying names for 8,223 of JCM's taxa —
-      an unpinned name leg inflates the join ×3.90 (example xdb_taxonomy). It is also the only graph carrying
-      rdfs:label for the MEO habitat IRIs JCM points at.
+    microbedbjp + mbgd: >
+      JOIN + TRAP. Both re-declare the taxonomy predicates on the same identifiers.org/taxonomy/N IRIs (2g reverse
+      probe: scientificName, rank, label, subClassOf … in all three graphs), supplying names for 8,223 (microbedbjp)
+      and 8,396 (mbgd, a copy that appeared after 2026-11-10) of JCM's taxa — an unpinned name leg inflates the join ×8.83 (example
+      xdb_taxonomy). microbedbjp is also the only graph carrying rdfs:label for the MEO habitat IRIs JCM points at.
     probed: >
-      2g reverse probe 2026-11-10 (?p unbound) on JCM_19485, taxon 1529637, medium gm:JCM_M14, MEO_0000199,
+      2g reverse probe 2026-12-29 (?p unbound) on JCM_19485, taxon 1529637, medium gm:JCM_M14, MEO_0000199,
       pubmed/25385992: the strain and medium IRIs occur ONLY in the JCM graph; taxon → ontology/taxonomy +
-      microbedbjp (+ TogoID relation graphs); MEO → microbedbjp; PubMed → TogoID relation graphs only.
+      microbedbjp + mbgd (+ TogoID relation graphs); MEO → microbedbjp; PubMed → TogoID relation graphs only.
 
 entity_counts:                       # graph-pinned COUNT(DISTINCT ?s), ?s a brso:BiologicalResource — 2026-11-10
   strains: 19452
@@ -451,19 +451,19 @@ examples:
       }
       ORDER BY ?label LIMIT 10
     verified: {min_rows: 10, has_values: ["JCM 10011", "Methanococcus maripaludis C5", "Methanocaldococcus jannaschii"], date: "2026-11-10"}
-    teaches: "JCM's identifiers.org/taxonomy/N IRIs ARE NCBI Taxonomy's; join directly in GRAPH <ontology/taxonomy> (8,842 of the 9,080 taxon-linked strains resolve; rank mostly Species)."
+    teaches: "JCM's identifiers.org/taxonomy/N IRIs ARE NCBI Taxonomy's; join directly in GRAPH <ontology/taxonomy> (8,825 of the 9,080 taxon-linked strains resolve; rank mostly Species)."
     traps_avoided:
-      - say: "Leave the name leg unpinned and co-hosted microbedbjp's copy of the same taxon IRIs multiplies the join ×3.90 (34,479 vs 8,842 rows over all taxon-linked strains)."
+      - say: "Leave the name leg unpinned and the copies of the same taxon IRIs in microbedbjp and mbgd multiply the join ×8.83 (77,912 vs 8,825 rows over all taxon-linked strains)."
         check:
           kind: ratio
-          date: "2026-11-10"
+          date: "2026-12-29"
           unpinned: |
             PREFIX mccv: <http://purl.jp/bio/10/mccv#> PREFIX brso: <http://purl.jp/bio/10/brso/> PREFIX taxo: <http://ddbj.nig.ac.jp/ontologies/taxonomy/>
             SELECT (COUNT(*) AS ?n) WHERE { GRAPH <http://metadb.riken.jp/db/xsearch_jcm_brso> { ?s a brso:BiologicalResource ; mccv:MCCV_000023 ?taxon FILTER(STRSTARTS(STR(?taxon), "http://identifiers.org/taxonomy/")) } ?taxon taxo:scientificName ?name ; taxo:rank ?rank . }
           pinned: |
             PREFIX mccv: <http://purl.jp/bio/10/mccv#> PREFIX brso: <http://purl.jp/bio/10/brso/> PREFIX taxo: <http://ddbj.nig.ac.jp/ontologies/taxonomy/>
             SELECT (COUNT(*) AS ?n) WHERE { GRAPH <http://metadb.riken.jp/db/xsearch_jcm_brso> { ?s a brso:BiologicalResource ; mccv:MCCV_000023 ?taxon FILTER(STRSTARTS(STR(?taxon), "http://identifiers.org/taxonomy/")) } GRAPH <http://rdfportal.org/ontology/taxonomy> { ?taxon taxo:scientificName ?name ; taxo:rank ?rank } }
-          expect: {ratio: 3.90, tolerance: 0.02}
+          expect: {ratio: 8.83, tolerance: 0.02}
       - say: "Only the identifiers.org form joins: the obo NCBITaxon_ and bioportal NCBITAXON/ copies of the same taxa resolve to nothing in the taxonomy graph."
         check:
           kind: absent
